@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Claudegames</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Free browser games. Pick one and play, nothing to install." />
+    <meta name="theme-color" content="#ffbf1f" />
+    <meta property="og:title" content="Claudegames" />
+    <meta
+      property="og:description"
+      content="Free browser games. Pick one and play, nothing to install."
+    />
+    <meta
+      property="og:image"
+      content="https://gthawani-del.github.io/claudegames/games/raftaar/cover.jpg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23e8321c'/><path d='M11 8l14 8-14 8z' fill='%23fff'/></svg>"
+    />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@100..125,400..800&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --ground: #ffbf1f;
+        --ink: #2a0f1c;
+        --paper: #fff8e8;
+        --hot: #d92a14;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--ground);
+        color: var(--ink);
+        font:
+          500 18px/1.45 'Anek Devanagari',
+          'Trebuchet MS',
+          system-ui,
+          sans-serif;
+        padding: clamp(24px, 4vw, 52px) max(5vw, 16px, env(safe-area-inset-right, 0px))
+          calc(32px + env(safe-area-inset-bottom, 0px))
+          max(5vw, 16px, env(safe-area-inset-left, 0px));
+      }
+      header,
+      main {
+        max-width: 1240px;
+        margin-inline: auto;
+      }
+      h1,
+      h2 {
+        margin: 0;
+        font-weight: 800;
+        font-stretch: 125%;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+      }
+      h1 {
+        font-size: clamp(38px, 6vw, 68px);
+      }
+      header p {
+        margin: 6px 0 clamp(20px, 3vw, 34px);
+        font-size: clamp(18px, 2vw, 22px);
+      }
+      #games {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+        gap: clamp(18px, 2.4vw, 30px);
+      }
+      a {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: var(--paper);
+        color: inherit;
+        text-decoration: none;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 8px 0 var(--ink);
+        transition:
+          transform 0.14s,
+          box-shadow 0.14s;
+        -webkit-tap-highlight-color: transparent;
+      }
+      a:focus-visible {
+        outline: 4px solid var(--ink);
+        outline-offset: 4px;
+      }
+      a:active {
+        transform: translateY(6px);
+        box-shadow: 0 2px 0 var(--ink);
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        background: var(--ink);
+      }
+      .info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 20px 22px 24px;
+      }
+      h2 {
+        font-size: 26px;
+      }
+      .info p {
+        margin: 0;
+      }
+      .plays {
+        font-size: 16px;
+        opacity: 0.78;
+      }
+      .play {
+        margin-top: auto;
+        background: var(--hot);
+        color: #fff;
+        font-weight: 700;
+        font-size: 19px;
+        line-height: 1;
+        padding: 15px 28px 12px;
+        border-radius: 999px;
+      }
+      @media (hover: hover) {
+        a:hover {
+          transform: translateY(-4px);
+          box-shadow: 0 12px 0 var(--ink);
+        }
+        a:hover .play {
+          background: var(--ink);
+        }
+      }
+      /* A single game gets the whole width */
+      li:only-child {
+        grid-column: 1 / -1;
+      }
+      @media (min-width: 820px) {
+        li:only-child a {
+          flex-direction: row;
+        }
+        li:only-child img {
+          width: 66%;
+        }
+        li:only-child .info {
+          justify-content: center;
+          gap: 14px;
+          padding: 28px clamp(24px, 3vw, 44px);
+        }
+        li:only-child h2 {
+          font-size: clamp(32px, 3.4vw, 46px);
+        }
+        li:only-child .play {
+          margin-top: 12px;
+          font-size: 23px;
+          padding: 18px 38px 14px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        a {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Claudegames</h1>
+      <p>Pick a game and play. Nothing to install.</p>
+    </header>
+    <main>
+      <ul id="games"></ul>
+      <noscript>These games need JavaScript. Turn it on and reload.</noscript>
+    </main>
+    <script src="games.js"></script>
+    <script>
+      const el = (tag, props, ...kids) => {
+        const e = Object.assign(document.createElement(tag), props);
+        e.append(...kids);
+        return e;
+      };
+      document
+        .getElementById('games')
+        .append(
+          ...GAMES.map((g) =>
+            el(
+              'li',
+              {},
+              el(
+                'a',
+                { href: g.path },
+                el('img', { src: g.cover, alt: g.alt, width: 1280, height: 720 }),
+                el(
+                  'div',
+                  { className: 'info' },
+                  el('h2', { textContent: g.title }),
+                  el('p', { textContent: g.about }),
+                  el('p', { className: 'plays', textContent: g.plays }),
+                  el('span', { className: 'play', textContent: 'Play' }),
+                ),
+              ),
+            ),
+          ),
+        );
+    </script>
+  </body>
+</html>
