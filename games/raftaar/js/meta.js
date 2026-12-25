@@ -1,6 +1,8 @@
 // What lasts between runs: settings, coins, paints, missions, the daily route, and ghosts that travel inside a link.
 self.Meta=(()=>{
-const KEY='raftaar2',URL_='https://claude.ai/artifact/5zdZxs3qcpFe3VqkM3LcYq';
+const KEY='raftaar2',ARTIFACT='https://claude.ai/artifact/5zdZxs3qcpFe3VqkM3LcYq';
+// Race links open the copy being played. Inside Claude (or any frame) the page's own address is not one a friend can open, so use the artifact's.
+const URL_=/^https?:$/.test(location.protocol)&&self===top&&!/(^|\.)(claude\.ai|claude\.com|claudeusercontent\.com)$/.test(location.hostname)?location.origin+location.pathname:ARTIFACT;
 let s={sens:1,left:0,coins:0,own:[0],paint:0,lesson:0,done:0,name:'',day:null,streak:0,last:0};
 try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in s)if(o[k]!==undefined&&(s[k]===null||typeof o[k]==typeof s[k]))s[k]=o[k];if(!Array.isArray(s.own))s.own=[0]}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
