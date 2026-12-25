@@ -1,0 +1,678 @@
+{
+ "source": "Poly Haven public API (api.polyhaven.com/files/<id>), read 2026-12-25 via a web fetch outside this session; files themselves not downloaded (host blocked here)",
+ "licence": "CC0 1.0 (https://polyhaven.com/license) for every item",
+ "assets": [
+  {
+   "id": "aerial_beach_01",
+   "kind": "texture",
+   "role": "Dune and beach sand with wind ripples (main terrain layer)",
+   "page": "https://polyhaven.com/a/aerial_beach_01",
+   "licence": "CC0-1.0",
+   "files": [
+    {
+     "map": "Diffuse",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_diff_1k.jpg",
+     "bytes": 115382,
+     "md5": "0ec8483b18d960f2152dae2a64806b3d",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/aerial_beach_01/aerial_beach_01_diff_1k.jpg"
+    },
+    {
+     "map": "nor_gl",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_nor_gl_1k.jpg",
+     "bytes": 262878,
+     "md5": "f6810f845aefe51dccf4c4ac6f2ab05a",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/aerial_beach_01/aerial_beach_01_nor_gl_1k.jpg"
+    },
+    {
+     "map": "arm",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_arm_1k.jpg",
+     "bytes": 190262,
+     "md5": "a0c97e3288d97cb7127fe589ca7bdcd8",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/aerial_beach_01/aerial_beach_01_arm_1k.jpg"
+    },
+    {
+     "map": "Displacement",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_disp_1k.jpg",
+     "bytes": 169580,
+     "md5": "e18f221c80180cb587fe79c6f5590321",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/aerial_beach_01/aerial_beach_01_disp_1k.jpg"
+    },
+    {
+     "map": "Diffuse",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_beach_01/aerial_beach_01_diff_2k.jpg",
+     "bytes": 457152,
+     "md5": "b06496ad69bc0587e03e9cbcf9a80d76",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/aerial_beach_01/aerial_beach_01_diff_2k.jpg"
+    },
+    {
+     "map": "nor_gl",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_beach_01/aerial_beach_01_nor_gl_2k.jpg",
+     "bytes": 863847,
+     "md5": "fdf59672f1e41cd406c2107f6cea538d",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/aerial_beach_01/aerial_beach_01_nor_gl_2k.jpg"
+    },
+    {
+     "map": "arm",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_beach_01/aerial_beach_01_arm_2k.jpg",
+     "bytes": 760953,
+     "md5": "c45cbda135f39549166a15596ce995e1",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/aerial_beach_01/aerial_beach_01_arm_2k.jpg"
+    },
+    {
+     "map": "Displacement",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_beach_01/aerial_beach_01_disp_2k.jpg",
+     "bytes": 514856,
+     "md5": "da5a3a45f2a0d8450ed0ad65b66d7f02",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/aerial_beach_01/aerial_beach_01_disp_2k.jpg"
+    }
+   ]
+  },
+  {
+   "id": "coast_sand_01",
+   "kind": "texture",
+   "role": "Wet sand for the swash zone",
+   "page": "https://polyhaven.com/a/coast_sand_01",
+   "licence": "CC0-1.0",
+   "files": [
+    {
+     "map": "Diffuse",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg",
+     "bytes": 960614,
+     "md5": "a1e243fc8635806381505c7dc44b192a",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/coast_sand_01/coast_sand_01_diff_1k.jpg"
+    },
+    {
+     "map": "nor_gl",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_nor_gl_1k.jpg",
+     "bytes": 1146826,
+     "md5": "38bbe6863249a3d20d8417c9db207780",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/coast_sand_01/coast_sand_01_nor_gl_1k.jpg"
+    },
+    {
+     "map": "arm",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_arm_1k.jpg",
+     "bytes": 662421,
+     "md5": "f044891a328d284c9e7cd46da12fa45d",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/coast_sand_01/coast_sand_01_arm_1k.jpg"
+    },
+    {
+     "map": "Displacement",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_disp_1k.jpg",
+     "bytes": 325269,
+     "md5": "45b7e36dd5eda2159d5512758ea3dc3f",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/coast_sand_01/coast_sand_01_disp_1k.jpg"
+    },
+    {
+     "map": "Diffuse",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/coast_sand_01/coast_sand_01_diff_2k.jpg",
+     "bytes": 3552676,
+     "md5": "bde59bb3bcdd8d4e9d6fcadc19f038fa",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/coast_sand_01/coast_sand_01_diff_2k.jpg"
+    },
+    {
+     "map": "nor_gl",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/coast_sand_01/coast_sand_01_nor_gl_2k.jpg",
+     "bytes": 4630126,
+     "md5": "2a9d793676562b38b5760b9147aa40ea",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/coast_sand_01/coast_sand_01_nor_gl_2k.jpg"
+    },
+    {
+     "map": "arm",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/coast_sand_01/coast_sand_01_arm_2k.jpg",
+     "bytes": 2698547,
+     "md5": "06c766f0d541dacd85bb9c31a31b39e1",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/coast_sand_01/coast_sand_01_arm_2k.jpg"
+    },
+    {
+     "map": "Displacement",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/coast_sand_01/coast_sand_01_disp_2k.jpg",
+     "bytes": 1042031,
+     "md5": "a76050d099be09eed79e0c280d5b73f7",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/coast_sand_01/coast_sand_01_disp_2k.jpg"
+    }
+   ]
+  },
+  {
+   "id": "gravel_ground_01",
+   "kind": "texture",
+   "role": "Gravel track surface",
+   "page": "https://polyhaven.com/a/gravel_ground_01",
+   "licence": "CC0-1.0",
+   "files": [
+    {
+     "map": "Diffuse",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_diff_1k.jpg",
+     "bytes": 954257,
+     "md5": "ee99ef89fb50cfeb198db369bb7151f0",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/gravel_ground_01/gravel_ground_01_diff_1k.jpg"
+    },
+    {
+     "map": "nor_gl",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_nor_gl_1k.jpg",
+     "bytes": 1314248,
+     "md5": "8a54072ce38665da29081d57dc10cb69",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/gravel_ground_01/gravel_ground_01_nor_gl_1k.jpg"
+    },
+    {
+     "map": "arm",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_arm_1k.jpg",
+     "bytes": 151288,
+     "md5": "1d4ee24a4dc226c24a2e8b5701c31797",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/gravel_ground_01/gravel_ground_01_arm_1k.jpg"
+    },
+    {
+     "map": "Displacement",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_disp_1k.jpg",
+     "bytes": 294856,
+     "md5": "33b49f9c965cf97b9933d2a86ff1cbcc",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/gravel_ground_01/gravel_ground_01_disp_1k.jpg"
+    },
+    {
+     "map": "Diffuse",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_ground_01/gravel_ground_01_diff_2k.jpg",
+     "bytes": 3823037,
+     "md5": "3157af7d0cb76c72efaab07061a46876",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/gravel_ground_01/gravel_ground_01_diff_2k.jpg"
+    },
+    {
+     "map": "nor_gl",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_ground_01/gravel_ground_01_nor_gl_2k.jpg",
+     "bytes": 5481185,
+     "md5": "9267ce17723cb3a7cac84dbef986dcbf",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/gravel_ground_01/gravel_ground_01_nor_gl_2k.jpg"
+    },
+    {
+     "map": "arm",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_ground_01/gravel_ground_01_arm_2k.jpg",
+     "bytes": 704196,
+     "md5": "b2018a84dd54d3207f0496c55083120a",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/gravel_ground_01/gravel_ground_01_arm_2k.jpg"
+    },
+    {
+     "map": "Displacement",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_ground_01/gravel_ground_01_disp_2k.jpg",
+     "bytes": 980768,
+     "md5": "5c7b571a4807942956144e4e0d9ebc4a",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/gravel_ground_01/gravel_ground_01_disp_2k.jpg"
+    }
+   ]
+  },
+  {
+   "id": "rock_ground",
+   "kind": "texture",
+   "role": "Broken rock ground near outcrops",
+   "page": "https://polyhaven.com/a/rock_ground",
+   "licence": "CC0-1.0",
+   "files": [
+    {
+     "map": "Diffuse",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground/rock_ground_diff_1k.jpg",
+     "bytes": 817925,
+     "md5": "5e897f7e2bcf857250bf74be878584b2",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/rock_ground/rock_ground_diff_1k.jpg"
+    },
+    {
+     "map": "nor_gl",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground/rock_ground_nor_gl_1k.jpg",
+     "bytes": 1430284,
+     "md5": "f0831bc095636c0019e44adbacdc09e7",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/rock_ground/rock_ground_nor_gl_1k.jpg"
+    },
+    {
+     "map": "arm",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground/rock_ground_arm_1k.jpg",
+     "bytes": 349567,
+     "md5": "9bcd2dd5a9f2fe9be1050109da475fac",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/rock_ground/rock_ground_arm_1k.jpg"
+    },
+    {
+     "map": "Displacement",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground/rock_ground_disp_1k.jpg",
+     "bytes": 257866,
+     "md5": "f89ce9115ebd7d00070a42480e28295d",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/rock_ground/rock_ground_disp_1k.jpg"
+    },
+    {
+     "map": "Diffuse",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_ground/rock_ground_diff_2k.jpg",
+     "bytes": 3133031,
+     "md5": "755dba4b148e8a9ceb6a0abd50d3f0e3",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/rock_ground/rock_ground_diff_2k.jpg"
+    },
+    {
+     "map": "nor_gl",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_ground/rock_ground_nor_gl_2k.jpg",
+     "bytes": 5493497,
+     "md5": "585ebc43db21b612c342e1b26d289be3",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/rock_ground/rock_ground_nor_gl_2k.jpg"
+    },
+    {
+     "map": "arm",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_ground/rock_ground_arm_2k.jpg",
+     "bytes": 1344719,
+     "md5": "686b106443acea9d307a366946c33c16",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/rock_ground/rock_ground_arm_2k.jpg"
+    },
+    {
+     "map": "Displacement",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_ground/rock_ground_disp_2k.jpg",
+     "bytes": 797268,
+     "md5": "6afdbbf09045da33f6d1c4880b706282",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/rock_ground/rock_ground_disp_2k.jpg"
+    }
+   ]
+  },
+  {
+   "id": "goegap",
+   "kind": "hdri",
+   "role": "Midday desert HDRI (image-based light, sky reference)",
+   "page": "https://polyhaven.com/a/goegap",
+   "licence": "CC0-1.0",
+   "files": [
+    {
+     "map": "hdri",
+     "res": "2k",
+     "format": "hdr",
+     "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/goegap_2k.hdr",
+     "bytes": 5445362,
+     "md5": "99549da700310e1ea12e7cdabe50841f",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/goegap/goegap_2k.hdr"
+    },
+    {
+     "map": "hdri",
+     "res": "4k",
+     "format": "hdr",
+     "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/goegap_4k.hdr",
+     "bytes": 22384990,
+     "md5": "5d241321fdf2bb938210f4fdb0da722b",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/goegap/goegap_4k.hdr"
+    }
+   ]
+  },
+  {
+   "id": "namaqualand_boulder_02",
+   "kind": "model",
+   "role": "Sandstone boulder group (rock formations)",
+   "page": "https://polyhaven.com/a/namaqualand_boulder_02",
+   "licence": "CC0-1.0",
+   "files": [
+    {
+     "map": "gltf",
+     "res": "1k",
+     "format": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/namaqualand_boulder_02/namaqualand_boulder_02_1k.gltf",
+     "bytes": 2818,
+     "md5": "0730814e31f50e85defd7b8833a02070",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/namaqualand_boulder_02_1k.gltf"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "bin",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/namaqualand_boulder_02/namaqualand_boulder_02.bin",
+     "bytes": 2297768,
+     "md5": "aa8f2212633a07a7e9a805e90977f4fd",
+     "relpath": "namaqualand_boulder_02.bin",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/namaqualand_boulder_02.bin"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_boulder_02/namaqualand_boulder_02_nor_gl_1k.jpg",
+     "bytes": 1031460,
+     "md5": "afe526a6ff3161fd748834455f24fba4",
+     "relpath": "textures/namaqualand_boulder_02_nor_gl_1k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/textures/namaqualand_boulder_02_nor_gl_1k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_boulder_02/namaqualand_boulder_02_arm_1k.jpg",
+     "bytes": 796910,
+     "md5": "e55ce7ca61d88db276528e7097a21a47",
+     "relpath": "textures/namaqualand_boulder_02_arm_1k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/textures/namaqualand_boulder_02_arm_1k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_boulder_02/namaqualand_boulder_02_diff_1k.jpg",
+     "bytes": 1010348,
+     "md5": "155c01a1e90b8e2a52b287ada98c52d0",
+     "relpath": "textures/namaqualand_boulder_02_diff_1k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/textures/namaqualand_boulder_02_diff_1k.jpg"
+    },
+    {
+     "map": "gltf",
+     "res": "2k",
+     "format": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_boulder_02/namaqualand_boulder_02_2k.gltf",
+     "bytes": 2818,
+     "md5": "9193646b820fdbc76cb9c3c77f0c5c38",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/namaqualand_boulder_02_2k.gltf"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "bin",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/namaqualand_boulder_02/namaqualand_boulder_02.bin",
+     "bytes": 2297768,
+     "md5": "aa8f2212633a07a7e9a805e90977f4fd",
+     "relpath": "namaqualand_boulder_02.bin",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/namaqualand_boulder_02.bin"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/namaqualand_boulder_02/namaqualand_boulder_02_diff_2k.jpg",
+     "bytes": 3867934,
+     "md5": "0f37f02ceb397383a0d0bddfaef4441d",
+     "relpath": "textures/namaqualand_boulder_02_diff_2k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/textures/namaqualand_boulder_02_diff_2k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/namaqualand_boulder_02/namaqualand_boulder_02_arm_2k.jpg",
+     "bytes": 2914937,
+     "md5": "732a68f2aeb07223278987dfcafe83ac",
+     "relpath": "textures/namaqualand_boulder_02_arm_2k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/textures/namaqualand_boulder_02_arm_2k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/namaqualand_boulder_02/namaqualand_boulder_02_nor_gl_2k.jpg",
+     "bytes": 3919158,
+     "md5": "9591cab5cf9658a9eb23da834856a661",
+     "relpath": "textures/namaqualand_boulder_02_nor_gl_2k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_02/textures/namaqualand_boulder_02_nor_gl_2k.jpg"
+    }
+   ]
+  },
+  {
+   "id": "namaqualand_boulder_05",
+   "kind": "model",
+   "role": "Single eroded sandstone boulder",
+   "page": "https://polyhaven.com/a/namaqualand_boulder_05",
+   "licence": "CC0-1.0",
+   "files": [
+    {
+     "map": "gltf",
+     "res": "1k",
+     "format": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/namaqualand_boulder_05/namaqualand_boulder_05_1k.gltf",
+     "bytes": 2872,
+     "md5": "93b2f39714f9b4d19197335eb22d9283",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/namaqualand_boulder_05_1k.gltf"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_boulder_05/namaqualand_boulder_05_arm_1k.jpg",
+     "bytes": 713844,
+     "md5": "aa40bbddb8be6e13b0e6cba68c99b3e0",
+     "relpath": "textures/namaqualand_boulder_05_arm_1k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/textures/namaqualand_boulder_05_arm_1k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_boulder_05/namaqualand_boulder_05_nor_gl_1k.jpg",
+     "bytes": 1099873,
+     "md5": "0337869f7d21c538f307792a927c8db2",
+     "relpath": "textures/namaqualand_boulder_05_nor_gl_1k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/textures/namaqualand_boulder_05_nor_gl_1k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "bin",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/namaqualand_boulder_05/namaqualand_boulder_05.bin",
+     "bytes": 2015628,
+     "md5": "64bca194605dee7e361d43beabb3d4b7",
+     "relpath": "namaqualand_boulder_05.bin",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/namaqualand_boulder_05.bin"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_boulder_05/namaqualand_boulder_05_diff_1k.jpg",
+     "bytes": 867775,
+     "md5": "de60e1accb73ea17db74fc2fedda85b5",
+     "relpath": "textures/namaqualand_boulder_05_diff_1k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/textures/namaqualand_boulder_05_diff_1k.jpg"
+    },
+    {
+     "map": "gltf",
+     "res": "2k",
+     "format": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_boulder_05/namaqualand_boulder_05_2k.gltf",
+     "bytes": 2872,
+     "md5": "988e318ea252f5a4cb80ec1c98551b96",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/namaqualand_boulder_05_2k.gltf"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/namaqualand_boulder_05/namaqualand_boulder_05_arm_2k.jpg",
+     "bytes": 2657942,
+     "md5": "32c6fa3dd92d2090968b1f6cd6cad05e",
+     "relpath": "textures/namaqualand_boulder_05_arm_2k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/textures/namaqualand_boulder_05_arm_2k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/namaqualand_boulder_05/namaqualand_boulder_05_nor_gl_2k.jpg",
+     "bytes": 4038861,
+     "md5": "04a861f1481d0bc6f77d03d65d5ca79e",
+     "relpath": "textures/namaqualand_boulder_05_nor_gl_2k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/textures/namaqualand_boulder_05_nor_gl_2k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "bin",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/namaqualand_boulder_05/namaqualand_boulder_05.bin",
+     "bytes": 2015628,
+     "md5": "64bca194605dee7e361d43beabb3d4b7",
+     "relpath": "namaqualand_boulder_05.bin",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/namaqualand_boulder_05.bin"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/namaqualand_boulder_05/namaqualand_boulder_05_diff_2k.jpg",
+     "bytes": 3222354,
+     "md5": "741f6992b52e91007470d76eccf9465d",
+     "relpath": "textures/namaqualand_boulder_05_diff_2k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/namaqualand_boulder_05/textures/namaqualand_boulder_05_diff_2k.jpg"
+    }
+   ]
+  },
+  {
+   "id": "wild_rooibos_bush",
+   "kind": "model",
+   "role": "Dry desert shrub (vegetation)",
+   "page": "https://polyhaven.com/a/wild_rooibos_bush",
+   "licence": "CC0-1.0",
+   "files": [
+    {
+     "map": "gltf",
+     "res": "1k",
+     "format": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wild_rooibos_bush/wild_rooibos_bush_1k.gltf",
+     "bytes": 23122,
+     "md5": "589911681acc2ebac68ff12ded20460d",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/wild_rooibos_bush_1k.gltf"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wild_rooibos_bush/wild_rooibos_bush_nor_gl_1k.jpg",
+     "bytes": 463170,
+     "md5": "78a6bd59ce4a2e21fb01cadf382a1338",
+     "relpath": "textures/wild_rooibos_bush_nor_gl_1k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/textures/wild_rooibos_bush_nor_gl_1k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wild_rooibos_bush/wild_rooibos_bush_diff_1k.jpg",
+     "bytes": 374003,
+     "md5": "47ee13b7a87d2aff07c0ec708a33f6ab",
+     "relpath": "textures/wild_rooibos_bush_diff_1k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/textures/wild_rooibos_bush_diff_1k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wild_rooibos_bush/wild_rooibos_bush_arm_1k.jpg",
+     "bytes": 367273,
+     "md5": "bd65f1b013b7df7d75ef87d9a66b669c",
+     "relpath": "textures/wild_rooibos_bush_arm_1k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/textures/wild_rooibos_bush_arm_1k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "1k",
+     "format": "bin",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wild_rooibos_bush/wild_rooibos_bush.bin",
+     "bytes": 1236928,
+     "md5": "0d6c39ac444bac0381ecdff32a191a9c",
+     "relpath": "wild_rooibos_bush.bin",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/wild_rooibos_bush.bin"
+    },
+    {
+     "map": "gltf",
+     "res": "2k",
+     "format": "gltf",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/wild_rooibos_bush/wild_rooibos_bush_2k.gltf",
+     "bytes": 23122,
+     "md5": "72698fe321de65c3958cbc6d53bfe887",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/wild_rooibos_bush_2k.gltf"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wild_rooibos_bush/wild_rooibos_bush_diff_2k.jpg",
+     "bytes": 1383104,
+     "md5": "620baee5986d736ab68603c4a2e938eb",
+     "relpath": "textures/wild_rooibos_bush_diff_2k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/textures/wild_rooibos_bush_diff_2k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wild_rooibos_bush/wild_rooibos_bush_arm_2k.jpg",
+     "bytes": 1415231,
+     "md5": "0934d20e828feefac3ca5accb3aca52f",
+     "relpath": "textures/wild_rooibos_bush_arm_2k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/textures/wild_rooibos_bush_arm_2k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "jpg",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wild_rooibos_bush/wild_rooibos_bush_nor_gl_2k.jpg",
+     "bytes": 1916171,
+     "md5": "d03a229d64ce136e9bd1b8f723b41d6a",
+     "relpath": "textures/wild_rooibos_bush_nor_gl_2k.jpg",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/textures/wild_rooibos_bush_nor_gl_2k.jpg"
+    },
+    {
+     "map": "gltf-include",
+     "res": "2k",
+     "format": "bin",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wild_rooibos_bush/wild_rooibos_bush.bin",
+     "bytes": 1236928,
+     "md5": "0d6c39ac444bac0381ecdff32a191a9c",
+     "relpath": "wild_rooibos_bush.bin",
+     "local": "/mnt/project-files/desert-racer/assets/polyhaven/wild_rooibos_bush/wild_rooibos_bush.bin"
+    }
+   ]
+  }
+ ]
+}
