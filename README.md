@@ -3,6 +3,7 @@ Games made in claude
 
 | Game | Folder | About |
 |---|---|---|
+| Santa Mech | [`games/santa-mech`](games/santa-mech) | WebGL 2 brawler: protect the tree from three waves of robots |
 | Raftaar: Nau Duniya | [`games/raftaar`](games/raftaar) | WebGL 2 arcade racer: cross nine worlds before the clock runs out |
 
 ## Run locally

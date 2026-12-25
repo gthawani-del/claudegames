@@ -1,6 +1,14 @@
 // One entry per game, newest first. Each becomes a card on the landing page.
 self.GAMES = [
   {
+    title: 'Santa Mech',
+    path: 'games/santa-mech/',
+    cover: 'games/santa-mech/cover.jpg',
+    alt: 'Santa as a giant red armoured mech, standing by a lit Christmas tree in a snowy night city',
+    about: 'Punch, stomp and blast robots across a snowy city to protect the last Christmas tree.',
+    plays: 'Touch or keyboard',
+  },
+  {
     title: 'Raftaar: Nau Duniya',
     path: 'games/raftaar/',
     cover: 'games/raftaar/cover.jpg',

@@ -1,2 +1,4 @@
 # Generated model data
 games/raftaar/js/models.js
+# Source fragments joined by build.sh, and the built page
+games/santa-mech/

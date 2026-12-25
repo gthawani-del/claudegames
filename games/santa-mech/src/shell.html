@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Santa Mech</title>
+<meta name="claude:search" content="Santa Mech is a 3D browser action game. The player controls a giant robot Santa defending a city Christmas tree and a child named Mira from robots, by punching, stomping, dashing and firing a snowflake beam. Night city, falling snow, story scenes, three waves and a boss. Works on phones with touch controls and on desktop with a keyboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Saira+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#eef3ff;--dim:#b4c2de;--red:#d8232f;--gold:#ffc861;--ice:#7fd0ff;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#070b16;color:var(--ink);font:600 17px/1.35 "Saira Condensed","Arial Narrow",system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#o{pointer-events:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;text-align:center;padding:calc(20px + var(--st)) 22px calc(28px + var(--sb))}
+h1{font:900 clamp(60px,19vw,130px)/.95 "Big Shoulders Display","Arial Narrow",sans-serif;margin:0;letter-spacing:-.01em;text-transform:uppercase;text-shadow:0 4px 40px rgba(4,8,20,.7)}
+.big{min-height:60px;min-width:min(300px,80vw);padding:0 34px;background:var(--red);color:#fff;font-size:24px;font-weight:700;border-radius:8px;box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 10px 34px rgba(216,35,47,.45)}.big:active{transform:translateY(2px)}
+.sm{min-height:48px;min-width:120px;padding:0 20px;font-size:19px;background:rgba(14,22,42,.72);border-radius:8px}
+p{margin:0}
+body.title #title,body.end #end{display:flex}
+#title{background:linear-gradient(180deg,rgba(5,9,20,.55),transparent 26%,transparent 52%,rgba(5,9,20,.92))}
+#title .sp{flex:1}#title p{font-size:20px;color:var(--ink);max-width:23em;margin:0 0 16px;text-shadow:0 1px 10px #050914}#keys{font-size:15px!important;color:var(--dim)!important;margin:14px 0 0!important}@media(pointer:coarse){#keys{display:none}}
+#end{justify-content:flex-end;background:linear-gradient(180deg,transparent 30%,rgba(5,9,20,.9) 78%)}#end h2{font:900 clamp(48px,14vw,84px)/.9 "Big Shoulders Display",sans-serif;margin:0 0 8px;text-transform:uppercase}#end p{font-size:20px;color:var(--dim);max-width:22em}#nums{display:flex;gap:44px;margin:20px 0 22px;font-size:16px;color:var(--dim)}#nums b{display:block;font-size:36px;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
+#game{display:none}body.play #game{display:block}
+#hud{position:fixed;left:12px;right:12px;top:calc(8px + var(--st));display:flex;align-items:center;gap:10px;pointer-events:none}
+#face{flex:none;width:66px;height:66px;border-radius:50%;box-shadow:0 0 0 3px #c9a153,0 0 0 5px rgba(6,10,20,.6)}#hud.low #face{box-shadow:0 0 0 3px #ff4a3c,0 0 18px 4px rgba(255,60,40,.6)}
+#bars{flex:1;max-width:340px;display:grid;gap:6px}.br{display:grid;grid-template-columns:44px 1fr;align-items:center;font-size:15px;line-height:1;text-shadow:0 1px 4px #050914}.br i{display:block;height:11px;background:rgba(6,10,20,.66);border-radius:3px;overflow:hidden}.br i b{display:block;height:100%;transform-origin:0 50%;transition:transform .15s;background:linear-gradient(180deg,#ff6a5c,#cf1f2c)}#tr i b{background:linear-gradient(180deg,#ffe19a,#e9a02c)}.br.low{animation:bl .5s infinite alternate}@keyframes bl{to{opacity:.45}}
+#wv{margin-left:auto;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px #050914}#pz{pointer-events:auto;width:46px;height:46px;border-radius:8px;background:rgba(10,16,32,.55);display:grid;place-items:center}
+#look{position:fixed;inset:90px 0 0 50%}#pad{position:fixed;left:0;bottom:0;width:50%;height:62%}
+#stick{position:fixed;left:86px;top:calc(100% - 104px - var(--sb));width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:2px solid rgba(200,220,255,.28);background:rgba(10,18,38,.28);pointer-events:none}#stick.on{border-color:rgba(200,220,255,.6)}#nub{position:absolute;inset:34px;border-radius:50%;background:radial-gradient(circle at 40% 32%,#f3f7ff,#8fa3c9)}
+.ab{position:fixed;width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:rgba(12,20,42,.72);border:2px solid rgba(200,220,255,.35);font-size:14px;--c:0deg}.ab svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;grid-area:1/1}.ab::after{content:"";position:absolute;inset:-2px;border-radius:50%;background:conic-gradient(rgba(4,8,18,.78) var(--c),transparent 0)}.ab span{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;text-shadow:0 1px 4px #000;white-space:nowrap}.ab.dn{transform:scale(.92);filter:brightness(1.5)}
+#bPunch{right:18px;bottom:calc(46px + var(--sb));width:92px;height:92px;background:radial-gradient(circle at 40% 30%,#f04a50,#a3121d);border-color:#ffb3a8}#bPunch svg{width:44px;height:44px}
+#bStomp{right:124px;bottom:calc(38px + var(--sb))}#bBeam{right:104px;bottom:calc(128px + var(--sb))}#bBeam.rdy{border-color:var(--ice);box-shadow:0 0 20px rgba(110,200,255,.75)}#bDash{right:22px;bottom:calc(168px + var(--sb))}
+#cmb{position:fixed;right:16px;top:calc(92px + var(--st));font:900 38px/1 "Big Shoulders Display",sans-serif;color:var(--gold);opacity:0;transition:opacity .2s;text-shadow:0 2px 10px #050914;pointer-events:none}
+#ban{position:fixed;left:0;right:0;top:14%;text-align:center;opacity:0;pointer-events:none;text-shadow:0 2px 24px #050914}#ban1{font:900 clamp(50px,14vw,92px)/.9 "Big Shoulders Display",sans-serif;text-transform:uppercase}#ban2{font-size:21px;color:var(--gold)}#ban.go{animation:bn 2.4s ease-out}@keyframes bn{0%{opacity:0;transform:scale(1.25)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+.lb{position:fixed;left:0;right:0;height:0;background:#04070f;transition:height .45s ease;pointer-events:none}#l1{top:0}#l2{bottom:0}body.cine #l1{height:9%}body.cine #l2{height:calc(15% + var(--sb))}
+#skip{position:fixed;right:10px;top:calc(8px + var(--st));display:none;min-width:88px;background:rgba(40,56,94,.6)}body.cine #skip{display:block}
+#cap{position:fixed;left:20px;right:20px;bottom:calc(var(--sb) + 14px);min-height:12%;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;font-size:clamp(22px,6vw,32px);line-height:1.15;text-shadow:0 2px 14px #03060e,0 0 3px #03060e}#cap.on{opacity:1}#cap b{display:block;font-size:17px;font-weight:600}#cap.m b{color:var(--gold)}#cap.s b{color:var(--ice)}#cap.e b{color:#8bff9a}body.play #cap{bottom:auto;top:calc(96px + var(--st));font-size:21px}
+#pause{background:rgba(5,9,20,.76);justify-content:center;gap:14px}body.paused #pause{display:flex}#pause h2{font:900 64px/1 "Big Shoulders Display",sans-serif;margin:0 0 6px;text-transform:uppercase}#how{color:var(--dim);max-width:21em;margin:4px 0 10px}
+#ldr{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#070b16;font-size:20px}#ldr i{display:block;width:220px;height:6px;background:#1a2440;border-radius:3px;overflow:hidden}#lb{display:block;height:100%;background:var(--gold);transform-origin:0 50%;transform:scaleX(0)}body[class] #ldr{display:none}
+@media(orientation:landscape) and (max-height:480px){h1{font-size:64px}#title{align-items:flex-start;text-align:left;padding-left:calc(28px + env(safe-area-inset-left,0px))}#title p{max-width:15em}#title{background:linear-gradient(90deg,rgba(5,9,20,.86),transparent 52%)}#ban1{font-size:44px}#cap{min-height:0;bottom:6px;font-size:19px}#cap b{display:inline;margin-right:10px}#bStomp{right:130px;bottom:30px}#bPunch{bottom:34px}#bBeam{bottom:112px;right:112px}#bDash{bottom:140px;right:26px}.ab span{display:none}#ban{top:14%}#title p{margin-bottom:10px}.scr{padding-top:14px;padding-bottom:14px}#nums{margin:8px 0 10px}}
+@media(prefers-reduced-motion:reduce){#ban.go{animation-duration:1.8s}.br.low{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<div class="lb" id="l1"></div><div class="lb" id="l2"></div>
+<div id="game">
+ <div id="look"></div><div id="pad"></div><div id="stick"><div id="nub"></div></div>
+ <div id="hud"><div id="face"></div><div id="bars"><div class="br" id="hp"><span>Santa</span><i><b id="hpF"></b></i></div><div class="br" id="tr"><span>Tree</span><i><b id="trF"></b></i></div></div><div id="wv">1/3</div><button id="pz" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18" fill="#fff"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button></div>
+ <div id="cmb"></div>
+ <button class="ab" id="bDash" aria-label="Dash"><svg viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M12 5l7 7-7 7"/></svg><span>Dash</span></button>
+ <button class="ab" id="bBeam" aria-label="Snow beam"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/></svg><span>Beam</span></button>
+ <button class="ab" id="bStomp" aria-label="Stomp"><svg viewBox="0 0 24 24"><path d="M8 2v9l8 2.5c1.6.5 2 1.300 2 3.500H6V2zM2 21h20M4 18l-2 0M22 18h-1.500"/></svg><span>Stomp</span></button>
+ <button class="ab" id="bPunch" aria-label="Punch"><svg viewBox="0 0 24 24"><path d="M5 11V7.500a1.700 1.700 0 013.400 0V6a1.700 1.700 0 013.400 0v0a1.700 1.700 0 013.400 0v1.500a1.700 1.700 0 013.400 0V14c0 4-2.500 6.500-6.300 6.500S5 18 5 14.500zM5 12.500h6.500a1.800 1.800 0 010 3.600H9"/></svg></button>
+</div>
+<div id="ban"><div id="ban1"></div><div id="ban2"></div></div>
+<div id="cap" aria-live="polite"></div><div id="cinetap"></div>
+<button class="sm" id="skip">Skip</button>
+<div class="scr" id="title"><div class="sp"></div><h1>Santa Mech</h1><p>One tree still shines. One child still believes. Protect them both.</p><button class="big" id="play">Play</button><p id="keys">WASD to move. J punch, K stomp, L beam, Shift dash.</p></div>
+<div class="scr" id="end"><h2 id="eT"></h2><p id="eS"></p><div id="nums"><div><b id="eN">0</b>Score</div><div><b id="eB">0</b>Best</div></div><button class="big" id="again">Play again</button></div>
+<div class="scr" id="pause"><h2>Paused</h2><p id="how">Punch three times for a ground slam. Hits charge the beam. Dash through attacks. Drag the right side of the screen to look around.</p><button class="big" id="res">Resume</button><button class="sm" id="mute">Sound on</button><button class="sm" id="quit">Quit to title</button></div>
+<div id="ldr"><span id="load">Building the city…</span><i><b id="lb"></b></i></div>
+<script>
+{
