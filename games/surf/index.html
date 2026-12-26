@@ -133,6 +133,33 @@
         text-underline-offset: 0.2em;
         padding: 0.7rem 0;
       }
+      .sheet > .ekdum {
+        position: absolute;
+        top: calc(12px + env(safe-area-inset-top, 0px));
+        left: calc(12px + env(safe-area-inset-left, 0px));
+        width: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 14px 0 11px;
+        border-radius: 12px;
+        background: #070b16b3;
+        color: #fff;
+        font:
+          700 15px/1 system-ui,
+          sans-serif;
+        text-decoration: none;
+      }
+      .sheet > .ekdum svg {
+        height: 20px;
+      }
+      @media (orientation: landscape) and (max-height: 480px) {
+        .sheet > .ekdum {
+          right: calc(12px + env(safe-area-inset-right, 0px));
+          left: auto;
+        }
+      }
       #total {
         font-size: 4.5rem;
         font-weight: 800;
@@ -402,6 +429,12 @@
     </div>
 
     <main id="menu" class="sheet">
+      <a class="ekdum" href="../../index.html" aria-label="Ekdum Games, all games"
+        ><svg viewBox="0 0 52 40" aria-hidden="true">
+          <path fill="#ff7a14" d="M0 30h8l3-9H3zM10 38h8L30 2h-8z" />
+          <path fill="#fff" d="M22 38 33 5l19 15z" /></svg
+        >Ekdum Games</a
+      >
       <h1>Surf</h1>
       <p>
         One wave, 45 seconds. Stay on the face, ahead of the break, and score with turns and air.
@@ -409,7 +442,6 @@
       <p id="best"></p>
       <button id="start" class="main">Start</button>
       <button data-set="menu">Settings</button>
-      <a class="link" href="../../index.html">All games</a>
     </main>
 
     <section id="pause" class="sheet solid" hidden>

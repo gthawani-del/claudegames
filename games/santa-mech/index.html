@@ -21,6 +21,7 @@ h1{font:900 clamp(60px,19vw,130px)/.95 "Big Shoulders Display","Arial Narrow",sa
 .sm{min-height:48px;min-width:120px;padding:0 20px;font-size:19px;background:rgba(14,22,42,.72);border-radius:8px}
 p{margin:0}
 body.title #title,body.end #end{display:flex}
+.ekdum{position:absolute;top:calc(12px + env(safe-area-inset-top, 0px));left:calc(12px + env(safe-area-inset-left, 0px));width:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 11px;border-radius:12px;background:#070b16b3;color:#fff;font:700 15px/1 system-ui,sans-serif;text-decoration:none}.ekdum svg{height:20px}@media (orientation:landscape) and (max-height:480px){.ekdum{right:calc(12px + env(safe-area-inset-right, 0px));left:auto}}
 #title{background:linear-gradient(180deg,rgba(5,9,20,.55),transparent 26%,transparent 52%,rgba(5,9,20,.92))}
 #title .sp{flex:1}#title p{font-size:20px;color:var(--ink);max-width:23em;margin:0 0 16px;text-shadow:0 1px 10px #050914}#keys{font-size:15px!important;color:var(--dim)!important;margin:14px 0 0!important}@media(pointer:coarse){#keys{display:none}}
 #end{justify-content:flex-end;background:linear-gradient(180deg,transparent 30%,rgba(5,9,20,.9) 78%)}#end h2{font:900 clamp(48px,14vw,84px)/.9 "Big Shoulders Display",sans-serif;margin:0 0 8px;text-transform:uppercase}#end p{font-size:20px;color:var(--dim);max-width:22em}#nums{display:flex;gap:44px;margin:20px 0 22px;font-size:16px;color:var(--dim)}#nums b{display:block;font-size:36px;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
@@ -60,7 +61,7 @@ body.title #title,body.end #end{display:flex}
 <div id="ban"><div id="ban1"></div><div id="ban2"></div></div>
 <div id="cap" aria-live="polite"></div><div id="cinetap"></div>
 <button class="sm" id="skip">Skip</button>
-<div class="scr" id="title"><div class="sp"></div><h1>Santa Mech</h1><p>One tree still shines. One child still believes. Protect them both.</p><button class="big" id="play">Play</button><p id="keys">WASD to move. J punch, K stomp, L beam, Shift dash.</p></div>
+<div class="scr" id="title"><a class="ekdum" href="../../index.html" aria-label="Ekdum Games, all games" ><svg viewBox="0 0 52 40" aria-hidden="true"><path fill="#ff7a14" d="M0 30h8l3-9H3zM10 38h8L30 2h-8z"/><path fill="#fff" d="M22 38 33 5l19 15z"/></svg>Ekdum Games</a><div class="sp"></div><h1>Santa Mech</h1><p>One tree still shines. One child still believes. Protect them both.</p><button class="big" id="play">Play</button><p id="keys">WASD to move. J punch, K stomp, L beam, Shift dash.</p></div>
 <div class="scr" id="end"><h2 id="eT"></h2><p id="eS"></p><div id="nums"><div><b id="eN">0</b>Score</div><div><b id="eB">0</b>Best</div></div><button class="big" id="again">Play again</button></div>
 <div class="scr" id="pause"><h2>Paused</h2><p id="how">Punch three times for a ground slam. Hits charge the beam. Dash through attacks. Drag the right side of the screen to look around.</p><button class="big" id="res">Resume</button><button class="sm" id="mute">Sound on</button><button class="sm" id="quit">Quit to title</button></div>
 <div id="ldr"><span id="load">Building the city…</span><i><b id="lb"></b></i></div>
