@@ -14,7 +14,7 @@ const p = await b.newPage({ viewport: { width: +(process.env.W || 1280), height:
 const errs = []; p.on('pageerror', e => errs.push('pageerror: ' + e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text().slice(0, 300)); });
 await p.addInitScript(fs.readFileSync('/mnt/project-files/desert-racer/tools/vclock.js', 'utf8'));
 await p.addInitScript(q => localStorage.setItem('safina.q', JSON.stringify(q)), Q);
-await p.goto(`http://localhost:8768/index.html?${PARAMS}&t=${Date.now()}`);
+await p.goto(`http://localhost:${process.env.PORT || 8768}/index.html?${PARAMS}&t=${Date.now()}`);
 for (let i = 0; i < 150; i++) { await p.waitForTimeout(1000); if (await p.evaluate(() => document.getElementById('load')?.className === 'hide')) break; }
 const tech = await p.evaluate(() => window.__game?.tech);
 await p.evaluate((sim) => { const g = window.__game; window.__vt.enable(); g.G.auto = true; g.startRace(); g.sim(sim, 1 / 60); }, SIM);

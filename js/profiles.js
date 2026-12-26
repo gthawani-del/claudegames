@@ -11,8 +11,8 @@ export const PROFILES = {
     fx: set(['lite_terrain', 'lite_trucks', 'lite_sky', 'blob_shadows', 'truck_batch', 'reflection_probes', 'lod', 'distance_cull', 'impostors']),
   },
   balanced: {
-    label: 'CPU Balanced', hudBlur: false, high: false, scale: 0.6, shadows: true, post: true, particles: 1000, terrainStride: 2,
-    fx: set(['lite_terrain', 'lite_sky', 'truck_batch', 'lightmap', 'height_fog', 'reflection_probes', 'caustics', 'rim_light', 'truck_dirt', 'flag_sss', 'tyre_tracks', 'lod', 'distance_cull', 'impostors']),
+    label: 'CPU Balanced', hudBlur: false, high: false, scale: 0.6, shadows: false, post: true, particles: 1000, terrainStride: 2,
+    fx: set(['lite_terrain', 'lite_sky', 'blob_shadows', 'truck_batch', 'lightmap', 'height_fog', 'reflection_probes', 'caustics', 'rim_light', 'truck_dirt', 'flag_sss', 'tyre_tracks', 'lod', 'distance_cull', 'impostors']),
   },
   cinematic: {
     label: 'CPU Cinematic', high: true, scale: 1, shadows: true, post: true, particles: 3200, terrainStride: 1,
@@ -28,3 +28,6 @@ export const PROFILE = PROFILES[key] ? { key, ...PROFILES[key] } : null;
 // experiment override: ?pscale=0.4 changes the render scale of the chosen profile
 if (PROFILE && q.has('pstride')) PROFILE.terrainStride = Math.max(1, Math.min(8, +q.get('pstride') | 0));
 if (PROFILE && q.has('pscale')) PROFILE.scale = Math.min(1, Math.max(0.2, +q.get('pscale') || PROFILE.scale));
+// benchmark overrides: ?pshadows=0|1, ?ppost=0|1 switch real-time shadow maps and the post-processing chain
+if (PROFILE && q.has('pshadows')) PROFILE.shadows = q.get('pshadows') === '1';
+if (PROFILE && q.has('ppost')) PROFILE.post = q.get('ppost') === '1';
