@@ -3,8 +3,10 @@ Usage: areas.py <makehuman assets> <out dir> metro|sea|link|chawl|bazaar|gali
 metro: road under the viaduct. sea: Carter Road / Marine Drive, sea on the right. link: cable-stayed bridge.
 chawl, bazaar: lanes 5.4 m wide. gali: obstacles and the portal hung with saris."""
 import math
+import os
 import random
 import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../workshop/blender'))
 import numpy as np
 import blocks
 from blocks import *
@@ -12,53 +14,12 @@ from blocks import k
 
 WHAT = sys.argv[3]
 G = random.Random(sum(map(ord, WHAT)))
-SARI = [(.62, .04, .10), (.70, .32, .02), (.05, .24, .42), (.50, .03, .32), (.04, .36, .18), (.72, .55, .06), (.28, .06, .40), (.62, .60, .54)]
 STEEL = (.30, .31, .32)
-
-
-def two(m, a, b, c, d, col, rm=(.8, 0)):
-    """A thin sheet, seen from both sides."""
-    k.quad(m, a, b, c, d, col=col, rm=rm)
-    k.quad(m, d, c, b, a, col=col, rm=rm)
 
 
 def water(x0, x1, z):
     for j in range(4):
         k.quad('sea', (x0, j * 25, z), (x1, j * 25, z), (x1, j * 25 + 25, z), (x0, j * 25 + 25, z), nu=3)
-
-
-def palm(x, y, h, seed):
-    r = np.random.default_rng(seed)
-    lean = r.normal(0, .35, 2)
-    p = [np.array([x + lean[0] * t * t, y + lean[1] * t * t, WALK + h * t]) for t in (0, .35, .7, 1)]
-    k.tube('solid', p, [.17, .13, .11, .10], 7, col=(.26, .21, .16), rm=(.95, 0), caps=False)
-    for i in range(11):
-        a = i * 2 * math.pi / 11 + r.normal(0, .12)
-        up, L = r.uniform(.2, .95), r.uniform(2.0, 2.7)
-        d, n = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
-        rib = [p[-1] + d * L * t + np.array([0, 0, up * t * 1.5 - 2.3 * t * t]) for t in np.linspace(0, 1, 6)]
-        w = [.10, .34, .42, .38, .26, .04]
-        g = r.uniform(.7, 1.15)
-        for q in range(5):
-            for e in (-1, 1):
-                A, B = rib[q], rib[q + 1]
-                C, D = B + e * n * w[q + 1] - (0, 0, w[q + 1] * .55), A + e * n * w[q] - (0, 0, w[q] * .55)
-                two('cloth2', A, B, C, D, (.10 * g, .21 * g, .045 * g))
-    for i in range(4):
-        k.ell('solid', p[-1] + (.16 * math.cos(i * 1.6), .16 * math.sin(i * 1.6), -.12), (.10, .10, .12), 6, 4, 2, col=(.16, .20, .05))
-
-
-def cloths(y, x0, x1, z, seed, long=1.1):
-    """A washing line across the lane."""
-    r = random.Random(seed)
-    k.tube('solid', [(x0, y, z + .1), ((x0 + x1) / 2, y, z - .12), (x1, y, z + .1)], .012, 3, col=(.03, .03, .03), caps=False)
-    x = x0 + .3
-    while x < x1 - .6:
-        w, h = r.uniform(.45, .95), r.uniform(.6, 1) * long
-        c, dy = r.choice(SARI), r.uniform(-.12, .12)
-        t = z - .08
-        two('cloth2', (x, y + dy, t - h), (x + w, y - dy, t - h * r.uniform(.9, 1)), (x + w, y, t), (x, y, t), c)
-        x += w + r.uniform(.06, .3)
 
 
 def bulb(s, y):
@@ -113,16 +74,8 @@ if WHAT == 'metro':
     building(-1, 73, 100, 6, 'concrete', GLASSY, T1, [(1, 1), (2, 2), (0, 5), None], seed=46)
     lamps()
     CON = (.60, .59, .56)
-    for y in (5, 30, 55, 80):                                 # piers: js/race.js knows these positions
-        k.box('concrete', (0, y, 3.9), (1.1, 1.9, 7.8), CON, scale=2.4, faces='xXyY')
-        k.box('concrete', (0, y, .14), (1.7, 3.4, .28), (.55, .53, .50), scale=2, faces='xXyYZ')
-        for q in range(6):
-            k.box('solid', (0, y, .45 + q * .24), (1.13, 1.93, .24), (.70, .42, .02) if q % 2 else (.03, .03, .035), (.6, 0), faces='xXyY')
-        rows = [[(-w, y - 1.05, z), (w, y - 1.05, z), (w, y + 1.05, z), (-w, y + 1.05, z)] for w, z in ((.55, 7.4), (1.1, 8.1), (3.1, 8.8), (3.2, 9.2))]
-        for a, b in zip(rows, rows[1:]):
-            for i in range(4):
-                j = (i + 1) % 4
-                k.quad('concrete', a[i], a[j], b[j], b[i], (0, 0, 1.6, .5), CON)
+    for y in (5, 30, 55, 80):                                 # js/race.js knows these positions
+        pier(y)
     for j in range(20):                                       # box girder
         y = j * 5
         for x0, z0, x1, z1 in ((-2.1, 9.2, 2.1, 9.2), (2.1, 9.2, 2.7, 10.4), (2.7, 10.4, 4.3, 10.7), (4.3, 10.7, 4.3, 12.0), (-2.7, 10.4, -2.1, 9.2), (-4.3, 10.7, -2.7, 10.4), (-4.3, 12.0, -4.3, 10.7)):
@@ -189,17 +142,7 @@ elif WHAT == 'link':
         for j in range(20):                                   # red and white edge band
             k.box('solid', (s * 7.49, j * 5 + 2.5, .30), (.02, 5, .16), (.60, .05, .03) if j % 2 else (.75, .75, .72), (.5, 0), faces='xX')
         water(8 if s > 0 else -190, 190 if s > 0 else -8, -13)
-        # inverted-Y tower: legs outside the deck, joined at 34 m
-        for a, b, w0, w1 in (((s * 9.4, 50, -13), (s * 8.6, 50, 9), 1.7, 1.5), ((s * 8.6, 50, 9), (s * .7, 50, 34), 1.5, 1.3)):
-            a, b = np.array(a, float), np.array(b, float)
-            R0 = [a + (dx * w0, dy * 1.3, 0) for dx, dy in ((-.5, -1), (.5, -1), (.5, 1), (-.5, 1))]
-            R1 = [b + (dx * w1, dy * 1.2, 0) for dx, dy in ((-.5, -1), (.5, -1), (.5, 1), (-.5, 1))]
-            for i in range(4):
-                j = (i + 1) % 4
-                k.quad('concrete', R0[i], R0[j], R1[j], R1[i], (0, 0, 1.2, 8), (.74, .73, .70), nv=5)
-        for i in range(8):                                    # stays
-            for e in (-1, 1):
-                k.tube('solid', [(s * 7.95, 50 + e * (6 + i * 5.6), .9), (s * .5, 50 + e * .9, 32 + i * 1.4)], .055, 4, col=(.66, .60, .42), rm=(.5, .2), caps=False)
+        tower(s, 50)
     k.box('concrete', (0, 50, 38.5), (2.3, 2.4, 11), (.74, .73, .70), scale=2.4, faces='xXyYZ')
     lamps()
     for y in (25, 75):                                        # overhead camera gantry

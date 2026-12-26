@@ -225,14 +225,18 @@ def tree(x, y, h, spread, seed, n):
     k.tube('solid', [tuple(base + (0, 0, .15)), tuple(base + (s * .04, .04, 1.15))], [.252, .222], 8, col=(.50, .20, .12), rm=(.9, 0), caps=False)
 
 
+def lamp(s, y):
+    """Street lamp, 8.3 m, its arm reaching over the road."""
+    k.tube('solid', [(s * 7.85, y, 0), (s * 7.85, y, 1.2), (s * 7.85, y, 7.4), (s * 7.6, y, 8.05), (s * 6.7, y, 8.32), (s * 6.2, y, 8.34)], [.10, .085, .06, .05, .04, .035], 7, col=(.27, .28, .28), rm=(.5, .6))
+    k.box('solid', (s * 5.95, y, 8.33), (.72, .24, .09), (.22, .23, .23), (.5, .5))
+    k.quad('lamp', (s * 5.95 - .3, y + .1, 8.275), (s * 5.95 + .3, y + .1, 8.275), (s * 5.95 + .3, y - .1, 8.275), (s * 5.95 - .3, y - .1, 8.275), col=(1, .72, .40))
+    k.box('solid', (s * 7.85, y - .02, 1.5), (.26, .22, .5), (.30, .31, .30), (.7, .2))
+
+
 def lamps():
     """The shader lights the road from exactly these positions (x = +-5.9, z 8.2, every 25 m, alternating)."""
     for i in range(4):
-        s, y = (1, -1)[i % 2], 12.5 + 25 * i
-        k.tube('solid', [(s * 7.85, y, 0), (s * 7.85, y, 1.2), (s * 7.85, y, 7.4), (s * 7.6, y, 8.05), (s * 6.7, y, 8.32), (s * 6.2, y, 8.34)], [.10, .085, .06, .05, .04, .035], 7, col=(.27, .28, .28), rm=(.5, .6))
-        k.box('solid', (s * 5.95, y, 8.33), (.72, .24, .09), (.22, .23, .23), (.5, .5))
-        k.quad('lamp', (s * 5.95 - .3, y + .1, 8.275), (s * 5.95 + .3, y + .1, 8.275), (s * 5.95 + .3, y - .1, 8.275), (s * 5.95 - .3, y - .1, 8.275), col=(1, .72, .40))
-        k.box('solid', (s * 7.85, y - .02, 1.5), (.26, .22, .5), (.30, .31, .30), (.7, .2))
+        lamp((1, -1)[i % 2], 12.5 + 25 * i)
 
 
 def at(fn, x, y, rz, z=0):
@@ -306,6 +310,78 @@ def cart(goods):
                 if (gx + gy) % 2 == 0:
                     k.ell('solid', (-.70 + gx * .20, -.26 + gy * .18, 1.05), (.115, .115, .10), 5, 3, 2, col=c, rm=(.45, 0))
     return f
+
+
+# ---- what the areas and the item library share
+SARI = [(.62, .04, .10), (.70, .32, .02), (.05, .24, .42), (.50, .03, .32), (.04, .36, .18), (.72, .55, .06), (.28, .06, .40), (.62, .60, .54)]
+
+
+def two(m, a, b, c, d, col, rm=(.8, 0)):
+    """A thin sheet, seen from both sides."""
+    k.quad(m, a, b, c, d, col=col, rm=rm)
+    k.quad(m, d, c, b, a, col=col, rm=rm)
+
+
+def palm(x, y, h, seed):
+    r = np.random.default_rng(seed)
+    lean = r.normal(0, .35, 2)
+    p = [np.array([x + lean[0] * t * t, y + lean[1] * t * t, WALK + h * t]) for t in (0, .35, .7, 1)]
+    k.tube('solid', p, [.17, .13, .11, .10], 7, col=(.26, .21, .16), rm=(.95, 0), caps=False)
+    for i in range(11):
+        a = i * 2 * math.pi / 11 + r.normal(0, .12)
+        up, L = r.uniform(.2, .95), r.uniform(2.0, 2.7)
+        d, n = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
+        rib = [p[-1] + d * L * t + np.array([0, 0, up * t * 1.5 - 2.3 * t * t]) for t in np.linspace(0, 1, 6)]
+        w = [.10, .34, .42, .38, .26, .04]
+        g = r.uniform(.7, 1.15)
+        for q in range(5):
+            for e in (-1, 1):
+                A, B = rib[q], rib[q + 1]
+                C, D = B + e * n * w[q + 1] - (0, 0, w[q + 1] * .55), A + e * n * w[q] - (0, 0, w[q] * .55)
+                two('cloth2', A, B, C, D, (.10 * g, .21 * g, .045 * g))
+    for i in range(4):
+        k.ell('solid', p[-1] + (.16 * math.cos(i * 1.6), .16 * math.sin(i * 1.6), -.12), (.10, .10, .12), 6, 4, 2, col=(.16, .20, .05))
+
+
+def cloths(y, x0, x1, z, seed, long=1.1):
+    """A washing line across the lane."""
+    r = random.Random(seed)
+    k.tube('solid', [(x0, y, z + .1), ((x0 + x1) / 2, y, z - .12), (x1, y, z + .1)], .012, 3, col=(.03, .03, .03), caps=False)
+    x = x0 + .3
+    while x < x1 - .6:
+        w, h = r.uniform(.45, .95), r.uniform(.6, 1) * long
+        c, dy = r.choice(SARI), r.uniform(-.12, .12)
+        t = z - .08
+        two('cloth2', (x, y + dy, t - h), (x + w, y - dy, t - h * r.uniform(.9, 1)), (x + w, y, t), (x, y, t), c)
+        x += w + r.uniform(.06, .3)
+
+
+def pier(y):
+    """Metro viaduct pier with its flared head, 9.2 m to the girder."""
+    CON = (.60, .59, .56)
+    k.box('concrete', (0, y, 3.9), (1.1, 1.9, 7.8), CON, scale=2.4, faces='xXyY')
+    k.box('concrete', (0, y, .14), (1.7, 3.4, .28), (.55, .53, .50), scale=2, faces='xXyYZ')
+    for q in range(6):
+        k.box('solid', (0, y, .45 + q * .24), (1.13, 1.93, .24), (.70, .42, .02) if q % 2 else (.03, .03, .035), (.6, 0), faces='xXyY')
+    rows = [[(-w, y - 1.05, z), (w, y - 1.05, z), (w, y + 1.05, z), (-w, y + 1.05, z)] for w, z in ((.55, 7.4), (1.1, 8.1), (3.1, 8.8), (3.2, 9.2))]
+    for a, b in zip(rows, rows[1:]):
+        for i in range(4):
+            j = (i + 1) % 4
+            k.quad('concrete', a[i], a[j], b[j], b[i], (0, 0, 1.6, .5), CON)
+
+
+def tower(s, y0):
+    """One leg and one side of stays of the Sea Link: an inverted Y, joined at 34 m."""
+    for a, b, w0, w1 in (((s * 9.4, y0, -13), (s * 8.6, y0, 9), 1.7, 1.5), ((s * 8.6, y0, 9), (s * .7, y0, 34), 1.5, 1.3)):
+        a, b = np.array(a, float), np.array(b, float)
+        R0 = [a + (dx * w0, dy * 1.3, 0) for dx, dy in ((-.5, -1), (.5, -1), (.5, 1), (-.5, 1))]
+        R1 = [b + (dx * w1, dy * 1.2, 0) for dx, dy in ((-.5, -1), (.5, -1), (.5, 1), (-.5, 1))]
+        for i in range(4):
+            j = (i + 1) % 4
+            k.quad('concrete', R0[i], R0[j], R1[j], R1[i], (0, 0, 1.2, 8), (.74, .73, .70), nv=5)
+    for i in range(8):                                    # stays
+        for e in (-1, 1):
+            k.tube('solid', [(s * 7.95, y0 + e * (6 + i * 5.6), .9), (s * .5, y0 + e * .9, 32 + i * 1.4)], .055, 4, col=(.66, .60, .42), rm=(.5, .2), caps=False)
 
 
 # ---- people standing about (decimated from the same CC0 body as the rider)

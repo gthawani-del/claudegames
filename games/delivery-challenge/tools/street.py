@@ -1,7 +1,9 @@
 """One 100 m block of a western-Mumbai market road, tiling end to end. +Y forward, +Z up, metres.
 Usage: street.py <makehuman assets> <out dir>. Lanes 3.5 m x 4, carriageway 15 m between kerbs, footpaths 2.5 m."""
 import math
+import os
 import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../workshop/blender'))
 import numpy as np
 from blocks import *
 from blocks import k

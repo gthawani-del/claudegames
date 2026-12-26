@@ -12,10 +12,10 @@ Everything the game and the testbed ship is CC0, MIT or OFL, or was made for thi
 | `hero.glb`, `punchL.glb`, `punchR.glb` riders, pedestrians in `street.glb`, `metro.glb`, `sea.glb`, `chawl.glb`, `bazaar.glb`, children in `gali.glb` | MakeHuman base mesh, targets, `outfit_male_casualsuit06`, `shoes_shoes02`, via npm `ara3d-data` 1.4.0 | MakeHuman community | CC0 | posed, refitted, decimated |
 | skin, clothing and shoe areas of `rider_*` | MakeHuman textures, same package | MakeHuman community | CC0 | regraded, repacked in one sheet |
 | `fonts/*.woff2`; lettering in `atlas_*`, `labels_*` | Anek Devanagari, npm `@fontsource/anek-devanagari` 6.0.0 | Ek Type | OFL 1.1 | none; licence in `fonts/OFL.txt`. Lettering is rendered to pixels |
-| scooter, helmet, bag, auto-rickshaw, taxi, bus, street, props | `tools/vehicles.py`, `tools/street.py` | this project | – | – |
+| scooter, helmet, bag, auto-rickshaw, taxi, bus, street, props | `workshop/blender/vehicles.py`, `workshop/blender/blocks.py`, `tools/street.py` | this project | – | – |
 | `metro.glb`, `sea.glb`, `link.glb`, `chawl.glb`, `bazaar.glb`, `gali.glb` | `tools/areas.py` | this project | – | – |
 | `race.glb`: chappal, sutli bomb, rocket, chai, parcel, gates | `tools/race.py` | this project | – | – |
 | all sound | synthesised in `js/audio.js` | this project | – | – |
-| `paver_*`, `roadmap_*`, `leaf_*`, `atlas_*`, `sky_*` | `tools/textures.py`, `tools/leaf.py`, `tools/atlas.py` | this project | – | – |
+| `paver_*`, `roadmap_*`, `leaf_*`, `atlas_*`, `sky_*` | `textures.py`, `leaf.py`, `atlas.py` in `workshop/blender/` | this project | – | – |
 
 Shop names, number plates (`MH02 DC 0000`) and the six delivery brands are invented. The brands are parodies of real companies.

@@ -3,7 +3,7 @@ Every node sits in its own spot, so that none darkens another, and is exported a
 import math
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../workshop/blender'))
 import bpy
 from kit import Kit
 

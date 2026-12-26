@@ -116,5 +116,5 @@ The 15k budget and "photorealistic street, detailed scooter and rider" cannot bo
 
 ## Rebuilding assets
 
-Python 3.13 with `bpy`, `numpy`, `scipy`, `scikit-image`, `Pillow`, `OpenEXR`. Each script in `tools/` states its arguments at the top.
-Order: `signs.js` (once for `signs.html`, once for `labels.html`) → `atlas.py`, `textures.py`, `leaf.py` → `sheet.py` → `vehicles.py`, `street.py`, `areas.py` (once per area), `race.py` → `pack.py`. `blocks.py` holds what the streets share.
+Python 3.13 with `bpy`, `numpy`, `scipy`, `scikit-image`, `Pillow`, `OpenEXR`. The shared scripts are in [`workshop/blender`](../../workshop), the ones for this game's streets, race and packing in `tools/`. Each states its arguments at the top. `workshop/fetch.sh` downloads the sources.
+Order: `signs.js` (once for `signs.html`, once for `tools/labels.html`) → `atlas.py`, `textures.py`, `leaf.py` → `sheet.py` → `vehicles.py`, `tools/street.py`, `tools/areas.py` (once per area), `tools/race.py` → `tools/pack.py`.

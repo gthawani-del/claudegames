@@ -2,3 +2,5 @@
 games/raftaar/js/models.js
 # Source fragments joined by build.sh, and the built page
 games/santa-mech/
+# Written by workshop/library.py
+workshop/catalogue.js

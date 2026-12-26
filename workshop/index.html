@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Asset workshop</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffbf1f" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@100..125,400..800&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --ground: #ffbf1f;
+        --ink: #2a0f1c;
+        --paper: #fff8e8;
+        --shelf: #f0dfb8;
+        --hot: #d92a14;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          500 17px/1.4 'Anek Devanagari',
+          'Trebuchet MS',
+          system-ui,
+          sans-serif;
+      }
+      header,
+      main {
+        padding-inline: max(4vw, 16px, env(safe-area-inset-left, 0px))
+          max(4vw, 16px, env(safe-area-inset-right, 0px));
+      }
+      header {
+        background: var(--ground);
+        padding-block: clamp(20px, 3vw, 36px);
+      }
+      h1,
+      h2 {
+        margin: 0;
+        font-weight: 800;
+        font-stretch: 125%;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+      }
+      h1 {
+        font-size: clamp(32px, 5vw, 54px);
+      }
+      header p {
+        margin: 6px 0 0;
+        max-width: 60ch;
+      }
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 12px max(4vw, 16px);
+        background: var(--paper);
+        border-bottom: 2px solid var(--ink);
+      }
+      button {
+        flex: none;
+        min-height: 44px;
+        padding: 4px 16px 0;
+        border: 2px solid var(--ink);
+        border-radius: 999px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button[aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      button:focus-visible {
+        outline: 3px solid var(--hot);
+        outline-offset: 2px;
+      }
+      main {
+        padding-bottom: 48px;
+      }
+      h2 {
+        font-size: 24px;
+        margin: 34px 0 14px;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr));
+        gap: 22px 16px;
+      }
+      @media (min-width: 700px) {
+        ul {
+          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        }
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        border-radius: 12px;
+        background: var(--shelf);
+        object-fit: cover;
+      }
+      h3 {
+        margin: 10px 0 2px;
+        font-size: 18px;
+        line-height: 1.2;
+      }
+      li p {
+        margin: 0;
+        font-size: 15px;
+      }
+      code {
+        font:
+          14px ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Asset workshop</h1>
+      <p id="sum"></p>
+    </header>
+    <nav aria-label="Show items from"></nav>
+    <main></main>
+    <script src="catalogue.js"></script>
+    <script>
+      const { models, textures } = self.CATALOGUE,
+        main = document.querySelector('main'),
+        nav = document.querySelector('nav');
+      const el = (tag, text, props) =>
+        Object.assign(document.createElement(tag), text ? { textContent: text } : {}, props);
+      const metres = (x) => (x >= 10 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x.toFixed(2));
+
+      function card(name, picture, lines, id) {
+        const li = el('li');
+        li.append(
+          el('img', '', { src: picture, alt: '', loading: 'lazy', width: 480, height: 360 }),
+          el('h3', name),
+        );
+        for (const l of lines.filter(Boolean)) li.append(el('p', l));
+        const p = el('p');
+        p.append(el('code', id));
+        li.append(p);
+        return li;
+      }
+      function section(title, cards) {
+        const s = el('section'),
+          ul = el('ul');
+        ul.append(...cards);
+        s.append(el('h2', title), ul);
+        main.append(s);
+      }
+
+      for (const g of new Set(models.map((m) => m.group)))
+        section(
+          g,
+          models
+            .filter((m) => m.group === g)
+            .map((m) => {
+              const li = card(
+                m.name,
+                `pictures/${m.id}.webp`,
+                [
+                  `${m.tris.toLocaleString('en')} triangles, ${m.kb} KB`,
+                  `${metres(m.size[0])} × ${metres(m.size[1])} × ${metres(m.size[2])} m`,
+                  m.note,
+                  m.licence === 'This project' ? '' : m.licence,
+                ],
+                m.id,
+              );
+              li.dataset.game = m.game;
+              return li;
+            }),
+        );
+      section(
+        'Surfaces and pictures',
+        textures.map((t) => {
+          const li = card(
+            t.name,
+            `textures/${t.files[0]}`,
+            [
+              `${t.files.length} file${t.files.length > 1 ? 's' : ''}, ${t.kb} KB`,
+              t.tile ? `Repeats every ${t.tile} m` : '',
+              t.licence === 'This project' ? '' : t.licence,
+            ],
+            t.id,
+          );
+          li.dataset.game = 'Delivery Challenge';
+          return li;
+        }),
+      );
+
+      document.querySelector('#sum').textContent =
+        `${models.length} models and ${textures.length} surfaces from our games, ready to copy into the next one. Sizes are width, height, length.`;
+      const games = ['All', ...new Set(models.map((m) => m.game))];
+      for (const g of games) {
+        const b = el('button', g, { type: 'button' });
+        b.setAttribute('aria-pressed', g === 'All');
+        b.onclick = () => {
+          for (const x of nav.children) x.setAttribute('aria-pressed', x === b);
+          for (const li of main.querySelectorAll('li'))
+            li.hidden = g !== 'All' && li.dataset.game !== g;
+          for (const s of main.children) s.hidden = !s.querySelector('li:not([hidden])');
+          scrollTo(0, 0);
+        };
+        nav.append(b);
+      }
+    </script>
+  </body>
+</html>
