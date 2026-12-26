@@ -16,6 +16,7 @@ import bpy
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "out")
 os.makedirs(OUT, exist_ok=True)
 
@@ -77,6 +78,9 @@ skin = Asset.find_asset_absolute_path(SKIN, asset_subdir="skins")
 if not skin:
     raise RuntimeError("Skin not found: " + SKIN)
 Human.set_character_skin(skin, body, skin_type="ENHANCED_SSS")
+
+import mustache as mustachemod
+mustachemod.add_mustache(body)
 
 head = next((b for b in rig.pose.bones if b.name == "Head"), None)
 if head is None:
