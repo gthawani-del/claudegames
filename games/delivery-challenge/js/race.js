@@ -29,8 +29,8 @@
     boostSpeed: 62,
     brakeSpeed: 14,
     startSpeed: 20,
-    parcelAt: 420,
-    dropAt: 1150,
+    parcelAt: 1120, // both gates stand clear of trees and lamps, 24 m into the block
+    dropAt: 3020,
     kmh: 1.9,
     punchReach: 4.5,
     punchStun: 2,

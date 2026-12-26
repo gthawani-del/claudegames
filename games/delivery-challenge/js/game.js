@@ -77,7 +77,7 @@
       sw('#night', opt.night, opt.night ? 'Night' : 'Day');
       sw('#sound', opt.sound, opt.sound ? 'On' : 'Off');
       sw('#raw', opt.raw, opt.raw ? 'On' : 'Off');
-      const best = +store.get('best', 0);
+      const best = +store.get('best-3km', 0);
       $('#best').textContent = best ? `Best ${best.toFixed(1)} s` : '';
     }
     const flip = (key, then) => () => {
@@ -154,9 +154,9 @@
     race.say = (text, good) => toast(text, good);
     race.sound = (name) => audio.play(name);
     race.done = (r) => {
-      const best = +store.get('best', 0);
+      const best = +store.get('best-3km', 0);
       const record = !best || r.time < best;
-      if (record) store.set('best', r.time);
+      if (record) store.set('best-3km', r.time);
       $('#r-line').textContent = `${opt.name} for ${DC.BRANDS[opt.brand].id}. ` + (record ? 'Your best time yet.' : `Your best is ${best.toFixed(1)} s.`);
       $('#r-time').textContent = r.time.toFixed(1) + ' s';
       $('#r-ko').textContent = r.knockdowns;

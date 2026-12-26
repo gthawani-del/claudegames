@@ -4,12 +4,13 @@
 
 ## The game
 
-Rules and numbers come from the prototype (`DC.RULES` in `js/race.js`): 1,150 m, parcel at 420 m, 42 m/s, 62 with chai, punch reach 4.5 m, spin 0.75 s.
+Rules and numbers come from the prototype (`DC.RULES` in `js/race.js`): 42 m/s, 62 with chai, punch reach 4.5 m, spin 0.75 s.
 Keys: A/D or arrows steer, S brake, P punch, Space hold and release to throw, C camera, Esc pause. Touch has a button for each except the camera.
 URL: `?seed=5` (same traffic every time), `q=cpu|phone|high`, `scale=0.5`.
 
 Differences from the prototype, all deliberate:
 
+- The race is 3,020 m with the parcel at 1,120 m, not 1,150 and 420: the owner asked for a longer race.
 - The kerb stops the scooter at 6.7 m, not 7.5 m, which was on the footpath here.
 - Collision boxes use the real vehicle sizes with the prototype's factors (a bus is 9.6 m long, not 7.2).
 - A crash throws the scooter clear of the vehicle; it used to pass through.
@@ -26,11 +27,11 @@ Measured during real races, SwiftShader on 4 cores, all 14 techniques on, govern
 
 | Window | Palette | Average | Worst second | p95 frame |
 | --- | --- | --- | --- | --- |
-| 390×844 | Day | 32.1 fps (18.5 s) | 26.6 | 50 ms |
-| 390×844 | Night | 31.2 fps (17.7 s) | 28.5 | 50 ms |
-| 1280×720 | Day | 27.4 fps (20.6 s) | 16.7 | 50 ms |
+| 390×844 | Day | 32.5 fps (51.7 s) | 27.1 | 50 ms |
+| 390×844 | Night | 34.0 fps (52.0 s) | 25.0 | 33 ms |
+| 1280×720 | Day | 28.7 fps (57.5 s) | 15.7 | 50 ms |
 
-About 120k triangles and 330 draw calls a frame at most. Not measured on a mid-range Android phone.
+About 130k triangles and 330 draw calls a frame at most. Not measured on a mid-range Android phone.
 
 # 100 m testbed
 
