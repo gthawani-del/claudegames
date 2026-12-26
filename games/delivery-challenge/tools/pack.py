@@ -96,6 +96,14 @@ for n in ('asphalt', 'paver', 'plaster', 'brick', 'concrete', 'roadmap', 'atlas'
         out[k] = 'data:image/webp;base64,' + base64.b64encode(f.getvalue()).decode()
         total += len(f.getvalue())
         print(f'{k:14s}{im.size}  {len(f.getvalue()) // 1024} KB')
+# halo colour of each sign board: the mean of its emission map
+em = (np.asarray(Image.open(f'{TEX}/atlas_e.png').convert('RGB')) / 255.) ** 2.2
+H, W = em.shape[:2]
+out['signs'] = []
+for s in json.load(open(f'{GLB}/signs.json')):
+    u0, v0, u1, v1 = s['uv']
+    c = em[int((1 - v1) * H):int((1 - v0) * H), int(u0 * W):int(u1 * W)].mean((0, 1))
+    out['signs'].append([s['x'], round(s['y'], 2), *s['z'], *(round(float(x), 3) for x in c / max(c.max(), 1e-3))])
 for n in ('hero', 'auto', 'taxi', 'bus', 'street'):
     b = quantise(f'{GLB}/{n}.glb')
     open(f'{OUT}/{n}.glb', 'wb').write(b)

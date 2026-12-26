@@ -140,13 +140,13 @@
       b.onclick = () => flip(t);
       list.append(b);
     });
-    const HAZE_OFF = 'off at night';
+    const idle = (id) => (view.pal.night ? DC.DAY_ONLY.includes(id) && 'off at night' : DC.NIGHT_ONLY.includes(id) && 'off by day');
     function sync() {
       DC.TECHNIQUES.forEach((t) => {
         const b = list.querySelector(`[data-id=${t.id}]`);
         b.setAttribute('aria-checked', view.on[t.id]);
         const c = app.cost && app.cost[view.palette] && app.cost[view.palette][t.id];
-        b.querySelector('em').textContent = t.id === 'haze' && view.pal.night ? HAZE_OFF : c == null ? '' : ms(c) + ' ms';
+        b.querySelector('em').textContent = idle(t.id) ? idle(t.id) : c == null ? '' : ms(c) + ' ms';
       });
       $('#pal').textContent = view.pal.night ? 'Wet night' : 'Golden hour';
       $('#cam').textContent = { chase: 'Chase', first: 'Rider', orbit: 'Orbit' }[app.cam];
@@ -352,7 +352,7 @@
       const full = [];
       for (const t of DC.TECHNIQUES) {
         if (o.only && !o.only.includes(t.id)) continue;
-        $('#bench').textContent = `${t.n}/11`;
+        $('#bench').textContent = `${t.n}/${DC.TECHNIQUES.length}`;
         const A = [];
         const B = [];
         set(t.id, false);
@@ -391,7 +391,8 @@
       const r = await app.bench();
       $('#out').hidden = false;
       $('#out-text').value = JSON.stringify(r, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v), 1);
-      $('#out-sum').textContent = `${view.pal.name}, ${r.res.join('×')}: ${ms(r.allOn)} ms with all 11 on, ${ms(r.allOff)} ms with all off.`;
+      $('#out-sum').textContent =
+        `${view.pal.name}, ${r.res.join('×')}: ${ms(r.allOn)} ms with all ${DC.TECHNIQUES.length} on, ${ms(r.allOff)} ms with all off.`;
     };
     $('#copy').onclick = () => {
       $('#out-text').select();

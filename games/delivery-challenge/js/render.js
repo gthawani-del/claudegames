@@ -446,6 +446,8 @@
         this.fx.add(m);
       });
 
+      this.lights(quad);
+
       // technique 8
       const N = (this.maxPuffs = 90);
       const sg = new THREE.InstancedBufferGeometry();
@@ -723,6 +725,104 @@
       if (this.envDirty) this.envDirty--;
     }
 
+    /* techniques 12 and 14: one instanced draw each. Vehicle lamps come first in the buffers and move; sign boards stay. */
+    lights(quad) {
+      const L = DC.LAMPS;
+      this.lamps = [{ g: this.hero.body, k: L.hero }, ...this.traffic.map((v) => ({ g: v.g, k: L[v.type] }))];
+      const attr = (g, name, data, n) => {
+        const a = new THREE.InstancedBufferAttribute(new Float32Array(data), n);
+        g.setAttribute(name, a);
+        return a;
+      };
+      const A = [];
+      const B = [];
+      const C = [];
+      const D = [];
+      const O = [];
+      const X = [];
+      const G = [];
+      const pairs = (p) => (p[0] ? [-1, 1] : [1]);
+      this.lampPts = [];
+      this.headPts = [];
+      for (const l of this.lamps) {
+        for (const [end, col, gain, dir] of [
+          ['tail', [1, 0.09, 0.025], 1.25, 1],
+          ['head', [1, 0.86, 0.62], 1.4, -1],
+        ])
+          for (const s of pairs(l.k[end])) {
+            const at = new V3(l.k[end][0] * s, l.k[end][1], l.k[end][2]);
+            this.lampPts.push({ l, at });
+            A.push(0, 0, 0, l.k.size * (dir < 0 ? 1.5 : 1));
+            B.push(0, 0, 0, 0);
+            C.push(...col, gain);
+            D.push(0, 0, dir);
+            if (dir < 0) {
+              this.headPts.push({ l, at });
+              O.push(0, 0, 0, l.k.beam[0]);
+              X.push(0, -0.045, -0.999, l.k.beam[1]);
+              G.push(l.k.beam[2]);
+            }
+          }
+      }
+      for (const k of BLOCKS)
+        for (const [x, y, z0, z1, ...c] of this.assets.signs) {
+          A.push(x, y, z0 + k * DC.BLOCK + 0.3, 1.5);
+          B.push(x, y, z1 + k * DC.BLOCK - 0.3, 1);
+          C.push(...c, 0.62);
+          D.push(-Math.sign(x), 0, 0);
+        }
+      const g = new THREE.InstancedBufferGeometry();
+      g.setAttribute('position', quad.attributes.position);
+      g.setIndex(quad.index);
+      this.glowA = attr(g, 'aA', A, 4);
+      this.glowB = attr(g, 'aB', B, 4);
+      attr(g, 'aC', C, 4);
+      attr(g, 'aD', D, 3);
+      g.instanceCount = A.length / 4;
+      this.glowK = { value: new THREE.Vector2() };
+      this.glow = new THREE.Mesh(g, this.raw(DC.GLOW, { uGlowK: this.glowK }, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+
+      // unit cone along +z: a side wall and a far cap
+      const n = 14;
+      const pos = [];
+      const idx = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 2 * Math.PI;
+        pos.push(Math.cos(a), Math.sin(a), 0, Math.cos(a), Math.sin(a), 1);
+        const j = (i + 1) % n;
+        idx.push(i * 2, i * 2 + 1, j * 2, j * 2, i * 2 + 1, j * 2 + 1); // the shader's basis is left-handed
+        if (i > 1) idx.push(1, i * 2 + 1, i * 2 - 1);
+      }
+      const b = new THREE.InstancedBufferGeometry();
+      b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      b.setIndex(idx);
+      this.beamO = attr(b, 'aO', O, 4);
+      attr(b, 'aX', X, 4);
+      attr(b, 'aGain', G, 1);
+      b.instanceCount = G.length;
+      this.beams = new THREE.Mesh(b, this.raw(DC.BEAM, null, { blending: THREE.AdditiveBlending }));
+      for (const m of [this.glow, this.beams]) {
+        m.frustumCulled = false;
+        m.renderOrder = 6;
+        this.fx.add(m);
+      }
+    }
+
+    moveLights() {
+      const p = new V3();
+      const put = (list, bufs) => {
+        list.forEach(({ l, at }, i) => {
+          p.copy(at).applyMatrix4(l.g.matrixWorld);
+          for (const b of bufs) b.setXYZ(i, p.x, p.y, p.z);
+        });
+        bufs.forEach((b) => (b.needsUpdate = true));
+      };
+      const night = this.pal.night;
+      this.glowK.value.set(night ? 1 : 0.22, night ? 1 : 0); // sign boards are switched off by day
+      put(this.lampPts, [this.glowA, this.glowB]);
+      if (night) put(this.headPts, [this.beamO]);
+    }
+
     /* technique 3b: half-resolution mirror of the street in the road plane */
     mirror() {
       const c = this.camera;
@@ -842,6 +942,9 @@
       const night = this.pal.night;
       this.rays[0].visible = on.rays && !night;
       this.rays[1].visible = on.rays && night;
+      this.glow.visible = on.glow;
+      this.beams.visible = on.beam && night;
+      if (on.glow || this.beams.visible) this.moveLights();
       this.smoke.visible = on.smoke;
       this.smoke.geometry.instanceCount = this.q.smoke;
       this.rain.visible = !!this.pal.rain;

@@ -118,6 +118,16 @@
   };
 
   /* The 11 techniques of the handover, in its order. flag = shader define, or a scene switch when null. */
+  /* lamp positions on each vehicle: [half spacing, height, z], forward is -z */
+  DC.LAMPS = {
+    hero: { tail: [0, 0.672, 0.88], head: [0, 0.985, -0.52], size: 0.34, beam: [9, 1.25, 1] },
+    auto: { tail: [0.5, 0.62, 1.33], head: [0, 0.74, -1.32], size: 0.62, beam: [8, 1.15, 0.8] },
+    taxi: { tail: [0.64, 0.74, 1.84], head: [0.53, 0.6, -1.8], size: 0.75, beam: [9, 1.2, 0.7] },
+    bus: { tail: [0.98, 1.05, 4.64], head: [0.86, 0.84, -4.64], size: 0.9, beam: [11, 1.5, 0.8] },
+  };
+  DC.NIGHT_ONLY = ['beam'];
+  DC.DAY_ONLY = ['haze'];
+
   DC.TECHNIQUES = [
     { id: 'scan', n: 1, name: 'Photoscanned assets', flag: 'SCAN' },
     { id: 'clear', n: 2, name: 'Clearcoat flakes', flag: 'CLEAR' },
@@ -130,6 +140,9 @@
     { id: 'haze', n: 9, name: 'Heat haze', flag: null },
     { id: 'rays', n: 10, name: 'God rays', flag: null },
     { id: 'blur', n: 11, name: 'Motion blur', flag: null },
+    { id: 'glow', n: 12, name: 'Light glow', flag: null },
+    { id: 'cloth', n: 13, name: 'Cloth translucency', flag: 'CLOTHT' },
+    { id: 'beam', n: 14, name: 'Headlight beams', flag: null },
   ];
 
   DC.BLOCK = 100;

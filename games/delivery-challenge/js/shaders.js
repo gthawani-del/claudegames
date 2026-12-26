@@ -394,6 +394,23 @@ void main(){
     dif += vec3(1.,.90,.74)*beam*max(dot(N,-L),0.)*2.2;
   }
 
+#if defined(K_CLOTH2) && defined(CLOTHT)
+  {                                                                                // technique 13: light through thin cloth
+    float shb = 1.;
+    #ifdef CSM
+    if (ndl < 0. && uLamp < .5) shb = shadow(P + uSunDir*.3, uSunDir, dist);       // step past the sheet, which shades itself
+    #endif
+    vec3 through = uSun * (max(-ndl,0.)*.75 + .10*pow(max(dot(V,-uSunDir),0.),4.)) * shb;
+    if (uLamp > .5) {
+      float zi = (-P.z - 12.5)/25., k = floor(zi+.5);
+      vec3 L = vec3(mod(k,2.) < .5 ? 5.9 : -5.9, 8.25, -(12.5 + 25.*k)) - P;
+      float d2 = dot(L,L);
+      through += vec3(1.,.60,.27) * (520.*max(dot(-N,L)*inversesqrt(d2),0.)/(d2+14.)) * .6;
+      through += vec3(1.,.74,.46) * 1.5*max(N.y,0.);                               // the lit stall underneath
+    }
+    dif += through * (.35 + alb*1.3);                                              // dye filters it a second time: warmer, deeper
+  }
+#endif
 #ifdef K_LEAF
   {
     #ifdef SCAN
@@ -627,6 +644,84 @@ void main(){
     a *= smoothstep(0.,.10,vQ.y)*pow(1.-vQ.y, 1.15)*1.3;
   }
   o = vec4(uRay*a*vF, 1.);
+}`,
+  };
+
+  /* technique 12: a halo around each light, drawn as a capsule from A to B so that sign boards glow along their length */
+  DC.GLOW = {
+    vert:
+      COMMON +
+      /* glsl */ `
+uniform mat4 projectionMatrix; uniform vec2 uGlowK; uniform float uFogDen;
+in vec3 position; in vec4 aA; in vec4 aB; in vec4 aC; in vec3 aD;    // A + radius | B + sign? | colour + gain | facing
+out vec2 vQ; out float vL; out vec3 vG;
+void main(){
+  vec3 M = (aA.xyz+aB.xyz)*.5, T = cameraPosition - M;
+  float d = length(T), g = aC.a * mix(uGlowK.x, uGlowK.y, aB.w);
+  g *= smoothstep(-.05,.22, dot(T/d, aD)) * exp(-d*uFogDen*.8) * smoothstep(75.,55.,d) * smoothstep(.6,1.6,d);
+  vG = aC.rgb*g;
+  vec3 a = (viewMatrix*vec4(aA.xyz,1.)).xyz, b = (viewMatrix*vec4(aB.xyz,1.)).xyz;
+  if (g < .004 || max(a.z,b.z) > -.4) { gl_Position = vec4(2.,2.,2.,1.); vQ = vec2(0.); vL = 0.; return; }
+  vec2 s = b.xy/-b.z - a.xy/-a.z;
+  s = length(s) < 1e-4 ? vec2(1.,0.) : normalize(s);
+  float r = max(aA.w, d*.028);                         // glare lives in the eye: it stops shrinking with distance
+  vL = distance(a,b)/r;
+  vec3 p = position.x > 0. ? b : a;
+  p.xy += (s*position.x + vec2(-s.y,s.x)*position.y)*r;
+  p *= 1. - min(.35, .3*r+.1)/d;                       // a little towards the eye, so the lamp body does not cut the halo
+  vQ = vec2(position.x > 0. ? vL+1. : -1., position.y);
+  gl_Position = projectionMatrix*vec4(p,1.);
+}`,
+    frag:
+      COMMON +
+      /* glsl */ `
+in vec2 vQ; in float vL; in vec3 vG; out vec4 o;
+void main(){
+  float q = length(vec2(max(max(-vQ.x, vQ.x-vL), 0.), vQ.y));
+  if (q > 1.) discard;
+  float a = (exp(-q*q*5.)*.42 + exp(-q*q*45.)*.75) * smoothstep(1.,.6,q);
+  o = vec4(vG*a, 1.);
+}`,
+  };
+
+  /* technique 14: a headlight cone in wet air. The ray's path inside the cone is solved exactly and sampled three times. */
+  DC.BEAM = {
+    vert:
+      COMMON +
+      /* glsl */ `
+uniform mat4 projectionMatrix;
+in vec3 position; in vec4 aO; in vec4 aX;                           // lamp + length | axis + end radius
+in float aGain; out vec3 vW; flat out vec4 vO; flat out vec4 vX; flat out float vGain;
+void main(){
+  vec3 A = aX.xyz, S = normalize(cross(A, vec3(0.,1.,0.))), U = cross(S, A);
+  vW = aO.xyz + A*(position.z*aO.w) + (S*position.x + U*position.y)*mix(.06, aX.w, position.z);
+  vO = aO; vX = aX; vGain = aGain;
+  gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.);
+}`,
+    frag:
+      COMMON +
+      /* glsl */ `
+in vec3 vW; flat in vec4 vO; flat in vec4 vX; flat in float vGain; out vec4 o;
+uniform float uFogDen;
+void main(){
+  vec3 A = vX.xyz, D = normalize(vW-cameraPosition);
+  float k = (vX.w-.06)/vO.w, h0 = .06/k, k2 = 1.+k*k, H = h0+vO.w;
+  vec3 w = vW - (vO.xyz - A*h0);
+  float da = dot(D,A), wa = dot(w,A), a = 1.-k2*da*da, b = dot(w,D)-k2*wa*da, c = dot(w,w)-k2*wa*wa;
+  float t = da > 0. ? (H-wa)/da : (h0-wa)/min(da,-1e-4);
+  if (a > 1e-4) t = min(t, (-b+sqrt(max(b*b-a*c,0.)))/a);
+  if (D.y < 0.) t = min(t, -vW.y/D.y);                            // the road ends it
+  t = clamp(t, 0., vO.w*1.2);
+  float s = 0.;
+  for (int i=0;i<3;i++) {
+    vec3 p = w + D*(t*(float(i)+.5)/3.);
+    float h = dot(p,A), q = max(dot(p,p)-h*h,0.)/(k*k*h*h+1e-4);
+    float e = max(1.-q,0.);
+    s += e*e*(1.-smoothstep(.35*H,H,h))/(1.+h*h*.10);
+  }
+  float g = s/3.*t*vGain*2.4*exp(-distance(cameraPosition,vW)*uFogDen);
+  g *= smoothstep(.3,1.5,distance(cameraPosition,vW));
+  o = vec4(vec3(1.,.90,.72)*(.42*g/(.7+g)), 1.);
 }`,
   };
 

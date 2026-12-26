@@ -166,7 +166,8 @@
     for (const n of ['hero', 'auto', 'taxi', 'bus', 'street']) jobs.push(model(n + '.glb').then((m) => (M[n] = m)));
     await Promise.all(jobs);
     T.puff = puff();
+    const signs = self.DC_PACK.signs;
     self.DC_PACK = null; // the base64 strings are no longer needed
-    return { T, M, mean, bytes };
+    return { T, M, mean, bytes, signs };
   };
 })();

@@ -1,5 +1,6 @@
 """One 100 m block of a western-Mumbai market road, tiling end to end. +Y forward, +Z up, metres.
 Usage: street.py <makehuman assets> <out dir>. Lanes 3.5 m x 4, carriageway 15 m between kerbs, footpaths 2.5 m."""
+import json
 import sys
 import math
 import os
@@ -34,6 +35,9 @@ class layer:
 def cell(c, r, w=1, h=1, inset=.004):
     """Atlas cell (column, row from the top) as (u0, v0, u1, v1)."""
     return (c / 4 + inset, 1 - (r + h) / 4 + inset, (c + w) / 4 - inset, 1 - r / 4 - inset)
+
+
+SIGNS = []     # every sign board, for the halos of technique 12
 
 
 def sign(i):
@@ -126,6 +130,7 @@ def building(s, y0, y1, floors, mat_, col, trim, shops, setback=0, seed=0):
         lx, zb, zt = .42, 2.55, 3.38
         a, b = (c + half + .1, c - half - .1) if s > 0 else (c - half - .1, c + half + .1)
         k.quad('atlas', (s * (x - .16), a, zb), (s * (x - .16), b, zb), (s * (x - lx), b, zt), (s * (x - lx), a, zt), sign(sg))
+        SIGNS.append({'x': round(s * (x - .3), 2), 'y': (zb + zt) / 2, 'z': [round(-c - half, 2), round(-c + half, 2)], 'uv': sign(sg)})
         k.box('solid', (s * (x - .15), c, 2.52), (.26, 2 * half + .2, .06), (.06, .06, .06), (.7, .2))
         if kind and len(kind) > 2:                           # tarpaulin on poles
             tc, e = kind[2], x - 2.0
@@ -134,8 +139,8 @@ def building(s, y0, y1, floors, mat_, col, trim, shops, setback=0, seed=0):
                 p, p2 = c - half + 2 * half * q / n, c - half + 2 * half * (q + 1) / n
                 cc = tc if q % 2 else tuple(min(1, v * .55 + .30) for v in tc)
                 A, B, C_, D = (s * (x - .2), p, 2.62), (s * (x - .2), p2, 2.62), (s * e, p2, 2.26 - .05 * math.sin(q * 2.2)), (s * e, p, 2.26 - .05 * math.sin((q - 1) * 2.2))
-                k.quad('solid', A, B, C_, D, col=cc, rm=(.8, 0))
-                k.quad('solid', D, C_, B, A, col=cc, rm=(.8, 0))
+                k.quad('cloth2', A, B, C_, D, col=cc, rm=(.8, 0))
+                k.quad('cloth2', D, C_, B, A, col=cc, rm=(.8, 0))
             for p in (c - half + .06, c + half - .06):
                 k.tube('solid', [(s * e, p, WALK), (s * e, p, 2.24)], .022, 5, col=(.24, .22, .20), rm=(.5, .5), caps=False)
         y += sw
@@ -304,8 +309,8 @@ def chai():
         T = [q(a, .02, 2.55), q(a, .75, 2.38), q(b, .75, 2.38), q(b, .02, 2.55)]
         B = [q(a, .75, 2.38), q(a, 1.3, 2.06), q(b, 1.3, 2.06), q(b, .75, 2.38)]
         for f in (T, B):
-            k.quad('solid', *f, col=c, rm=(.8, 0))
-            k.quad('solid', *f[::-1], col=c, rm=(.8, 0))
+            k.quad('cloth2', *f, col=c, rm=(.8, 0))
+            k.quad('cloth2', *f[::-1], col=c, rm=(.8, 0))
 
 
 def cart(goods):
@@ -425,4 +430,6 @@ def split(kit):
     return out
 
 
-'-n' in sys.argv or split(k).finish(OUT + '/street.glb', ao_dist=3.2, rays=24)
+if '-n' not in sys.argv:
+    json.dump(SIGNS, open(OUT + '/signs.json', 'w'))
+    split(k).finish(OUT + '/street.glb', ao_dist=3.2, rays=24)
