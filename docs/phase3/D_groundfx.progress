@@ -1,0 +1,24 @@
+03:16 start: read brief, A/B docs, fx.js, world.js, vehicle.js, main.js; plan: CPU-stamped tiled atlas (tyre_tracks), terrainMat-shared hi-res patch with lowered coarse vertices (sand_deform), CPU-pooled wind streak quads (wind_sand)
+03:19 tyre_tracks: first version written (CPU tiled field + terrain shader patch)
+03:25 sand_deform: first version written (fine patch on terrainMat, coarse vertices drop under it)
+03:27 wind_sand: first version written (520/160 pooled ribbons, crest/beach emission)
+03:31 tt1 still check: no errors; SIM=14 player is in the swash (spray hides the sand); tracks visible as thin dark lines under shallow water. Rerun SIM=40 inland
+03:37 sand_deform: PROBLEM found in SIM=40 stills: pit walls visible (coarse terrain dropped, patch not covering). Cause: several sim steps between renders turned the full re-upload after a recentre into a partial one (updateRanges). Fixed with a fullPending flag cleared in onUploadCallback
+03:41 wind_sand: renders (checked at 8x opacity: low streaks over the beach); at first opacity invisible in stills, raised streamer 0.11->0.26, plume 0.075->0.15
+03:42 all3 (SIM=40, PC high): pit walls gone, ruts visible in top/low views, 0 errors; running off/on pairs + crest camera for wind_sand
+03:50 off/on pairs PC high: tracks PASS visually (more ruts, persistent, old strips hidden). wind_sand: crest cam (upwind) showed nothing; side cam looked hazier with wind on -> plume ribbons too wide near the eye; narrowed plumes, fade-in 5-12 m, side-on crest cam
+03:56 wind_sand v2 (side cam mean diff 6.7: haze veil at eye height, too much). v3: 400/140 ribbons, plumes only on sharp crests and < 1 m rise, streamers 3-15 cm, fade 35-60 m
+04:02 wind_sand v3: haze gone at eye height (barrels crisp); wisps faint on the crest slope; opacity nudged (streamer .26, plume .18). sand_deform rut cam looked too far back; added close 'rut' and grazing 'cross' cams
+04:09 sand_deform pair 7: cameras missed (rut cam inside the truck, cross cam where the truck had been airborne). Added RUTCAM: finds the deepest rut near the player in the field and shoots it grazing
+04:15 Q=low defaults: 0 errors, 199 calls/164,881 tris. TIME: tyre_tracks avg 11 ms but max 5.7 s per call: suspect texSubImage2D waiting for SwiftShader to finish the frame; instrumenting flush vs stamping
+04:24 RUTCAM grey frames were my script bug (destructuring .entries() gave NaN camera), fixed. tyre_tracks upload now raw gl.texSubImage2D (no getParameter read-backs); timing run going
+04:28 sand_deform: patch now shifts instead of full rebuild (timing before: sand_deform 5.1 ms/step avg, tyre_tracks flush 2.8 ms avg, max 276 ms); flush packs rects tightly. Rut A/B in one page works but stills are soft (E dynamic_res lowers res) and ruts shallow: depth 6->9 cm at full, packed 0.62->0.7. Note: run sdt11 had shader errors from group C's truck_dirt (uTD_Mode), not D
+04:32 timing after shift (PC high, shared CPU): sand_deform 5.1 -> 2.2 ms/step; tt flush still 2.7 ms avg. Now: per-stamp rects (no union over 4 trucks) for the patch, uploads every 2nd step (?tt_every)
+04:36 timing (sim burst, no rendering, shared CPU, indicative): per step tyre_tracks 1.77 ms (stamp 0.27, upload 2.9 ms per call every 2nd step, 26/1201 calls >50 ms), sand_deform 1.42 ms, wind_sand 0.26 ms. sand_deform rut A/B (same page) shows real groove edges; deeper ruts read well in the low view
+04:55 report draft written (docs/phase3/D_groundfx.md); waiting on PC high counts, beach wash, Phone checks
+05:02 counts done: Q=low fxcheck clean deltas (tt -1/-6,080, sd +1/+32,768, ws +1/+280); Q=high fxcheck timed out (30 s screenshot), measured with my stills script instead, noisy. 0 errors in all fxall=0 runs
+05:08 beach wash cams first try were in the sea (wrong shore estimate); rerun at the real shore; Phone stride-2 patch check running
+05:13 Phone forced sand_deform (stride-2 main terrain, own field): 0 errors, 64 m patch at 0.5 m, margin 10.3 m; debug tint shows extent. Re-running without tint for seams
+05:17 wash-out checked by count: 38,438 vs 44,575 pressed texels at 20 s (with / without), visual not possible (sea covers the beach ruts)
+05:30 same-page A/B seams: PC high and Phone differences only on ruts, no border line. Final run with all groups' defaults: 0 errors. Report updated, stills copied to tools/bake/tyre_tracks/stills/
+05:30 done: tyre_tracks PASS, sand_deform PASS (PC high; Phone off by default), wind_sand PARTIAL (works, subtle in stills). Handing back

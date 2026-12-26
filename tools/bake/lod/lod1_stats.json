@@ -1,0 +1,37 @@
+[
+ {
+  "src": "saqr_body.glb",
+  "out": "saqr_lod1.pack.glb",
+  "gltfpack": "-si 0.25 -sp -se 0.02",
+  "result": "output: 2 mesh primitives (2072 triangles, 3766 vertices); 2 draw calls (2 instances, 2072 triangles)",
+  "bytes": 42752
+ },
+ {
+  "src": "oryx_body.glb",
+  "out": "oryx_lod1.pack.glb",
+  "gltfpack": "-si 0.25 -sp -se 0.02",
+  "result": "output: 2 mesh primitives (1643 triangles, 3060 vertices); 2 draw calls (2 instances, 1643 triangles)",
+  "bytes": 35804
+ },
+ {
+  "src": "ghazal_body.glb",
+  "out": "ghazal_lod1.pack.glb",
+  "gltfpack": "-si 0.25 -sp -se 0.02",
+  "result": "output: 2 mesh primitives (1777 triangles, 3267 vertices); 2 draw calls (2 instances, 1777 triangles)",
+  "bytes": 36636
+ },
+ {
+  "src": "wadi_body.glb",
+  "out": "wadi_lod1.pack.glb",
+  "gltfpack": "-si 0.25 -sp -se 0.02",
+  "result": "output: 2 mesh primitives (1818 triangles, 3353 vertices); 2 draw calls (2 instances, 1818 triangles)",
+  "bytes": 37736
+ },
+ {
+  "src": "saqr_wheel.glb",
+  "out": "wheel_lod1.pack.glb",
+  "gltfpack": "-si 0.2 -sp -se 0.05",
+  "result": "output: 2 mesh primitives (1055 triangles, 946 vertices); 2 draw calls (2 instances, 1055 triangles)",
+  "bytes": 9792
+ }
+]

@@ -1,0 +1,14 @@
+03:11 start: read brief, A/B docs, trucks.js, truckglb.js, post.js, main.js
+03:19 rim_light: start (written, first test)
+03:42 all six modules written; first stills: no errors Q=low defaults and Q=high all six; rim too strong on tyres -> scaled by (1-0.8 roughness); added look-dev toggles (same-frame on/off)
+04:14 flag_sss: first version washed out to pale yellow when back-lit -> transmission cut to ~1/4, more saturated tint; rim_light: wheels at 0.4 strength (tyre lugs too bright on Phone)
+04:24 truck_dirt: forced D=0.9 looked like a clay model (uniform beige to the roof) -> line now tops out at the belt line, max ~70 % patchy cover, wheels lighter
+04:36 truck_dirt: PROBLEM shader error on wheels after the edit (uTD_Mode not declared in the fragment shader) -> fixed; splash height capped at 1.3 m
+04:37 bloom: PROBLEM the orange truck flags (albedo red 1.0) passed the max-channel threshold in full sun -> threshold on (luminance + max channel)/2; midday measure: p99 0.78, p99.9 0.88, 0.003 % of pixels >1 (sand below threshold)
+04:48 truck_dirt: PASS check D=0.6 (dust on sills, arches, tyres) and washed+wet band; wet darkening made a little stronger on glossy paint
+05:15 roughness_split PASS (bed close-up: oxide patches on the V8 intake/radiator), bloom PASS (sand below threshold at midday; lamps, glints, sun bloom), code-built trucks (glbtrucks=0) Q=high and Q=low: zero errors with all six; starting fxcheck runs for calls/triangles
+05:29 PROBLEM fxcheck page.screenshot timed out at 30 s on Q=high under shared load -> copy tools/bake/rim_light/fxcheck_ct.mjs reads the canvas instead; Q=low fxcheck: +4 calls +8 tris with all six (bloom quads), 0 errors
+05:30 exhaust_haze: PASS debug view (?eh_debug=1) shows spots above the Saqr's bed V8 and the rivals' hoods, masked where the cab is nearer
+05:42 fxcheck numbers in (Q=low: +4 calls +8 tris with all six, 0 with Phone defaults; Q=high baseline flips 257/390, cannot isolate). Final verification run with the final code started
+05:52 truck_dirt: at 147 s of autopilot racing D was only 0.30-0.34 (the sea washes the trucks every lap) and the change barely showed -> dust gain doubled (dt/75 -> dt/35); re-checking
+05:56 truck_dirt: PASS at 147 s D 0.45-0.49, dust clearly visible on tyres/sills/arches. All six done; report docs/phase3/C_trucks.md written

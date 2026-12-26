@@ -1,0 +1,15 @@
+03:12 E_perf started: read brief, A/B docs, main/world/flora/post/fx
+03:20 terrain_chunks: start (11x11 chunks of 40 cells, strides 1/2/4/8, geomorph, skirts)
+03:28 terrain_chunks: first pass works (Q=low, no errors, tris -53..65k, calls +30..100); dynamic_res written
+03:29 lod: LOD1 GLBs built (tools/bake/lod/make_lod1.py): bodies 1643-2072 tris (from 6564-8248), wheel 1055 (from 2640), images stripped, 36-43 KB each
+03:32 lod.js + distance_cull.js written (instance router shared in distance_cull.js); impostors next
+03:39 fxcheck Q=low each alone: lod OK (tris 378.9k->305.0k), distance_cull OK (375.6k), dynamic_res OK, impostors had a capture-shader compile error (fixed: #include inside one-line GLSL), re-testing
+03:52 impostors: fixed shadow pass (three copies map/alphaTest from the colour material onto customDepthMaterial; shadowSide DoubleSide); fronds get the flora translucency via a mask in the normal atlas alpha. PASS on Q=low stills
+04:01 counts: fxcheck screenshots time out at Q=high on the loaded machine (load ~18); wrote tools/bake/distance_cull/counts.mjs (6-frame min/mean/max, long timeouts); batch of 20 runs started
+04:19 counts so far: Q=low all 10 runs 0 errors; Q=high base/impostors/terrain_chunks 0 errors (tris mean 1.897M -> 1.745M impostors, 1.558M chunks)
+04:25 dynamic_res: PC high in SwiftShader never scaled (frames >2.5 s were ignored as pauses); guard raised to 20 s
+04:32 counts done (20 runs). E_perf errors: none. Q=high defaults/fxall=1/defaults_noE show a truck_dirt (group C) shader error uTD_Mode undeclared, also without any E_perf module -> not ours, reported. batch3 (stills) running
+04:41 terrain_chunks: PC-high aerial still showed softer far dunes and fewer per-vertex shadow patches (stride 4 from 520 m); PC-high level distances raised to 250/650/1300 m (Phone unchanged 130/440/900)
+05:23 terrain_chunks: coarse levels lost shading detail between vertices (aerial still); added a half-float normal texture of the tier's old mesh normals read per pixel on chunks (?tc_nmap=0 off). Phone dune view diff vs base 1.69 -> 1.22, low view 1.36 -> 1.10; 0 errors
+05:25 final PC-high counts with the new terrain distances + normal texture: all five 317 calls / 534,523 tris (base 279 / 1,896,910), 0 errors
+05:41 docs/phase3/E_perf.md written; all five PASS; final checks clean (defaults both tiers, all five PC high, terrain_chunks Phone)
