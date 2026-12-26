@@ -74,7 +74,7 @@ function shadeAt(src, st0, v0, si, sj) {
 }
 
 export default register({
-  id: 'terrain_chunks', tech: 35, label: 'Terrain chunks with streaming', defaults: { low: true, high: true },
+  id: 'terrain_chunks', tech: 35, label: 'Terrain chunks with streaming', defaults: { low: false, high: false },   // off: in SwiftShader its ~60 extra draw calls cost ~20% on Phone (tools/bench_phase3_groups.jsonl); ?fx=terrain_chunks to try it
   init(ctx) {
     const { THREE, hf, terrain, terrainMat, scene, W } = ctx;
     const cfg = ctx.tier.high ? CFG.high : CFG.low;
