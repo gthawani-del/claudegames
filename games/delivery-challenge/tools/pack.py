@@ -58,5 +58,7 @@ for n in ('hero', 'punchL', 'punchR', 'race', 'gali', 'auto', 'taxi', 'bus', 'st
     out[n + '.glb'] = model(n)
 open(f'{OUT}/pack.js', 'w').write(HEAD + 'self.DC_PACK=' + json.dumps(out, separators=(',', ':')) + ';\n')
 # the other areas load after the lobby is up, one file each
-for n in ('metro', 'sea', 'link', 'chawl', 'bazaar'):
-    open(f'{OUT}/area-{n}.js', 'w').write(HEAD + '(self.DC_AREA=self.DC_AREA||{}).' + n + '=' + json.dumps({'glb': model(n), 'signs': halos(n)}, separators=(',', ':')) + ';\n')
+# so do the rider's fall poses (tools/falls.py), which have no signs
+for n in ('metro', 'sea', 'link', 'chawl', 'bazaar', 'falls'):
+    signs = halos(n) if n != 'falls' else []
+    open(f'{OUT}/area-{n}.js', 'w').write(HEAD + '(self.DC_AREA=self.DC_AREA||{}).' + n + '=' + json.dumps({'glb': model(n), 'signs': signs}, separators=(',', ':')) + ';\n')

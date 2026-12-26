@@ -389,8 +389,209 @@ h1 {
   font-size: 14px;
 }
 #speed #g-pos {
-  margin-left: 12px;
   color: var(--sun);
+}
+/* speedometer: the needle, the speed, the gear, and the two gear buttons beside it */
+#meter {
+  position: absolute;
+  right: calc(12px + var(--r));
+  top: calc(70px + var(--t));
+  width: 96px;
+  height: 96px;
+  text-align: center;
+}
+#meter svg {
+  position: absolute;
+  inset: 0;
+}
+#meter .face {
+  fill: rgba(42, 15, 28, 0.74);
+  stroke: var(--paper);
+  stroke-width: 2.5;
+}
+#meter .track,
+#meter .red,
+#meter .ticks,
+#meter .gears {
+  fill: none;
+  stroke-linecap: round;
+}
+#meter .track {
+  stroke: rgba(255, 248, 232, 0.25);
+  stroke-width: 4;
+}
+#meter .red {
+  stroke: var(--hot);
+  stroke-width: 4;
+}
+#meter .ticks {
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+#meter .gears {
+  stroke: rgba(255, 191, 31, 0.45);
+  stroke-width: 7;
+}
+#meter[data-gear='0'] .gears path:nth-child(1),
+#meter[data-gear='1'] .gears path:nth-child(2),
+#meter[data-gear='2'] .gears path:nth-child(3) {
+  stroke: var(--sun);
+}
+#needle {
+  fill: var(--sun);
+  transform-origin: 50px 50px;
+  transform: rotate(-135deg);
+}
+#meter .hub {
+  fill: var(--paper);
+}
+#meter b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 57px;
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+#meter span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 25px;
+  font-size: 11px;
+  opacity: 0.8;
+  line-height: 1;
+}
+#g-gear {
+  position: absolute;
+  left: 50%;
+  top: 82px;
+  transform: translateX(-50%);
+  padding: 2px 7px 0;
+  border-radius: 7px;
+  background: var(--sun);
+  color: var(--ink);
+  font:
+    800 12px/1.2 Anek,
+    sans-serif;
+  font-style: normal;
+  white-space: nowrap;
+}
+#meter button {
+  position: absolute;
+  left: -50px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(42, 15, 28, 0.62);
+  padding: 11px;
+}
+#meter button svg {
+  position: static;
+  fill: var(--paper);
+}
+#meter button.down {
+  background: var(--sun);
+}
+#meter button.down svg {
+  fill: var(--ink);
+}
+#gear-up {
+  top: 0;
+}
+#gear-down {
+  bottom: 0;
+}
+#meter kbd {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  #meter kbd {
+    display: block;
+    position: absolute;
+    left: -6px;
+    top: -6px;
+    padding: 3px 5px 0;
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--ink);
+    font:
+      800 11px/1.3 Anek,
+      sans-serif;
+  }
+}
+/* comic words where a hit lands */
+.pow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 16px 22px 11px;
+  background: var(--hot);
+  clip-path: polygon(
+    50% 0,
+    61% 22%,
+    86% 6%,
+    80% 32%,
+    100% 40%,
+    82% 56%,
+    97% 80%,
+    70% 74%,
+    60% 100%,
+    48% 79%,
+    26% 96%,
+    26% 72%,
+    0 74%,
+    16% 52%,
+    2% 28%,
+    26% 30%,
+    22% 4%,
+    40% 20%
+  );
+  color: #ffe14a;
+  font:
+    900 26px/1 Anek,
+    sans-serif;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  text-shadow:
+    2px 2px 0 var(--ink),
+    -1px -1px 0 var(--ink);
+  pointer-events: none;
+  animation: pow 0.75s both;
+}
+.pow.big {
+  padding: 24px 32px 17px;
+  font-size: 38px;
+}
+@keyframes pow {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-16deg) scale(0.2);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-6deg) scale(1.3);
+  }
+  26%,
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-8deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -90%) rotate(-10deg) scale(1.05);
+  }
+}
+/* paan spat on the screen */
+#splat {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
 }
 #pause {
   position: absolute;
@@ -800,6 +1001,9 @@ h1 {
   }
   #flash {
     display: none;
+  }
+  .pow {
+    animation-name: fade;
   }
   @keyframes fade {
     0%,

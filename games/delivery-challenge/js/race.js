@@ -85,6 +85,11 @@
     steal: ['MERA PARCEL!', 'Wapas de, chor!', 'APNA TIME AAYA!'],
     lost: ['PARCEL GAYA!', 'CHHEEN LIYA!', 'Chor! Chor!'],
     gali: ['GALI MEIN GHUS!', 'SHORTCUT, BABY!', 'Side se, side se!'],
+    fall: ['DHADAAM!', 'Gir Gaya Re!', 'Uthh Ja Bhai!', 'Sab Theek Hai!'],
+    spit: ['THOO! VIMAL KI PICHKAARI!', 'Paan Ka Salaam!', 'Laal Rang Laga Diya!'],
+    aim: ['VIMAL AA RAHA HAI!', 'PICHKAARI! HATT!'],
+    dodge: ['Bach Gaya!', 'Missed, Chachu!'],
+    pow: ['THWACK!', 'PATAAK!', 'DHISHUM!', 'CHATAAK!'],
   };
   const CLEAN = {
     hit: ['WHACK!', 'NICE SHOT!', 'OUT OF THE WAY!'],
@@ -92,6 +97,11 @@
     steal: ['GOT IT BACK!', 'MINE!'],
     lost: ['PARCEL STOLEN!', 'THEY HAVE IT!'],
     gali: ['SHORTCUT!', 'THROUGH THE GALI!'],
+    fall: ['WIPEOUT!', 'BACK ON IT!'],
+    spit: ['SPLAT! PAINT ATTACK!', "CAN'T SEE!"],
+    aim: ['INCOMING SPLAT!', 'DODGE IT!'],
+    dodge: ['DODGED!', 'MISSED ME!'],
+    pow: ['THWACK!', 'POW!', 'WHAM!'],
   };
   /* what the customer writes while you ride */
   const CHAT = {
@@ -108,8 +118,9 @@
   };
 
   const R = (DC.RULES = {
-    maxSpeed: 42,
-    boostSpeed: 62,
+    gears: [22, 30, 42], // top speed of each gear in m/s; the dial shows 42, 57 and 80 km/h
+    gear: 1, // the first race starts in the middle gear
+    boostExtra: 20,
     brakeSpeed: 14,
     startSpeed: 20,
     parcelAt: 1120, // both gates stand clear of trees and lamps, 24 m into the block
@@ -127,7 +138,14 @@
     snatchReach: 3.6, // how close a rival must stay to take the parcel
     windUp: 0.8, // seconds of warning before the hand comes
     carrier: 0.95, // a rival with the parcel is this much slower
-    par: 62, // seconds before the customer starts taking stars off
+    par: 62, // seconds in top gear before the customer starts taking stars off; lower gears get more
+    fall: 1.5, // seconds from a comic fall to riding again
+    falls: 0.5, // how often a crash throws the rider off
+    spitAhead: [7, 30], // metres: how far ahead a rival can be to spit back at the player
+    spitWarn: 0.75, // seconds between the warning and the spit
+    spitFly: 0.55,
+    spitMiss: 1.15, // metres across: step this far out of the aim and it misses
+    splat: 3.4, // seconds the paan covers the screen
   });
   const START_GATE = 9; // metres ahead of the grid
 
@@ -252,6 +270,58 @@
       this.scene.add(this.marker);
       this.movers.push(this.marker);
       this.add(this.marker, { geo: gold, offset: new V3(), pivot: new V3(), scale: 1, tris: 8 }, 'emit', { cast: false });
+      // dizzy stars over a rider who was hit
+      for (const r of this.rivals)
+        r.stars = [0, 1, 2].map(() => {
+          const g = new THREE.Group();
+          g.visible = false;
+          this.scene.add(g);
+          this.movers.push(g);
+          this.add(g, { geo: gold, offset: new V3(), pivot: new V3(), scale: 1, tris: 8 }, 'emit', {
+            cast: false,
+          });
+          return g;
+        });
+      // paan: a string of red drops thrown back at the player
+      const red = chip.clone();
+      red.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n).fill([0.32, 0.012, 0.01, 1]).flat(), 4));
+      this.spit = Array.from({ length: 7 }, () => {
+        const g = new THREE.Group();
+        g.visible = false;
+        this.scene.add(g);
+        this.movers.push(g);
+        this.add(g, { geo: red, offset: new V3(), pivot: new V3(), scale: 1, tris: 8 }, 'emit', {
+          cast: false,
+        });
+        return g;
+      });
+      // the rider thrown off: one model per pose, built when assets/area-falls.js has come
+      this.faller = new THREE.Group();
+      this.faller.visible = false;
+      this.scene.add(this.faller);
+      this.movers.push(this.faller);
+    }
+
+    /* the poses of a fall: stretch (dives), star (lies), runA and runB (runs back to the scooter) */
+    addFalls() {
+      if (this.poses) return;
+      const P = (this.poses = {});
+      this.fallSets = [];
+      for (const p of this.assets.M.falls) {
+        if (!P[p.node]) {
+          P[p.node] = new THREE.Group();
+          P[p.node].visible = false;
+          this.faller.add(P[p.node]);
+        }
+        const s = this.add(P[p.node], p, p.mat, { tint: this.brand, order: -2 });
+        this.fallSets.push(s);
+      }
+      // how far below the chest each pose's lowest point is, to stand it on the road
+      for (const k in P) {
+        const b = new THREE.Box3().setFromObject(P[k]);
+        P[k].foot = -b.min.y;
+      }
+      this.refresh();
     }
 
     /* colours and lettering of the four scooters: the player's brand, then the first three others */
@@ -259,6 +329,7 @@
       const H = this.hero;
       this.brand = linear(DC.BRANDS[brand].color);
       H.sets.forEach((s) => (s.opt.tint = this.brand));
+      (this.fallSets || []).forEach((s) => (s.opt.tint = this.brand));
       H.label.mesh.geometry = this.brandGeo[brand];
       const others = DC.BRANDS.map((_, i) => i).filter((i) => i !== brand);
       this.rivals.forEach((r, i) => {
@@ -290,7 +361,8 @@
     /* say(text, good), chat(text), sound(name), warp(dx), flash(), done(result) are filled in by the page */
     constructor(view) {
       super(view);
-      this.say = this.chat = this.sound = this.warp = this.flash = this.done = () => {};
+      this.say = this.chat = this.sound = this.warp = this.flash = this.done = this.splat = this.pop = () => {};
+      this.gear = R.gear;
       this.unfiltered = true;
       this.route = DC.ROUTES[0];
       this.pier = { x: 0, half: 0.55, front: 0.95, back: 0.95, z: 0 };
@@ -343,6 +415,13 @@
         nextChat: 3,
         bumped: null,
         said: {},
+        pace: this.top / 42, // rivals ride at the pace of the player's gear
+        paced: 0, // seconds of the race, counted at the pace of top gear
+        fall: null,
+        spit: null,
+        spitCool: 9,
+        splats: 0,
+        freeze: 0,
       });
       this.forks = this.route.forks.map((f) => {
         const from = f.at * 100 - 2;
@@ -368,7 +447,7 @@
         r.now = R.startSpeed;
         r.cruise = 40.6 + i * 0.9;
         r.nerve = [0.35, 0.6, 0.8][i]; // how often it takes a gali
-        r.stun = r.turn = r.tilt = r.vx = r.wind = r.sprint = 0;
+        r.stun = r.turn = r.tilt = r.vx = r.wind = r.sprint = r.knock = 0;
         r.cool = 2 + i;
         r.gali = r.plan = null;
         r.planned = -1;
@@ -384,6 +463,9 @@
         s.g.visible = false;
       });
       V.sparks.forEach((s) => ((s.life = 0), (s.visible = false)));
+      V.spit.forEach((g) => (g.visible = false));
+      V.faller.visible = false;
+      V.hero.rider.visible = true;
       this.puffs.forEach((p) => (p.life = 0));
       this.place();
       this.blocks();
@@ -444,10 +526,12 @@
       const arch = this.forks && this.forks.some((f) => [f.from, f.end - 6].some((p) => p - s > -12 && p - s < 200));
       const lanes = this.mode === 'race' ? LANES.slice(arch ? 1 : 0) : LANES.slice(0, 2); // otherwise the camera stands on the right
       const n = Math.floor(this.rnd() * lanes.length);
-      for (let k = 0; k < lanes.length; k++) {
-        const x = lanes[(n + k) % lanes.length];
-        if (!this.view.traffic.some((o) => o !== v && !o.off && Math.abs(o.x - x) < 1.4 && Math.abs(o.z - v.z) < 16)) return x;
-      }
+      // every lane taken here: wait further back, out of sight, rather than appear inside another vehicle
+      for (let tries = 0; tries < 6; tries++, v.z -= 24)
+        for (let k = 0; k < lanes.length; k++) {
+          const x = lanes[(n + k) % lanes.length];
+          if (!this.view.traffic.some((o) => o !== v && !o.off && Math.abs(o.x - x) < 1.4 && Math.abs(o.z - v.z) < 16)) return x;
+        }
       return lanes[0];
     }
 
@@ -467,6 +551,19 @@
       this.chat(this.pick(CHAT[what]));
     }
 
+    get top() {
+      return R.gears[this.gear];
+    }
+
+    /* the gear dial: d is +1 or -1 */
+    shift(d) {
+      const g = clamp(this.gear + d, 0, R.gears.length - 1);
+      if (g === this.gear) return false;
+      this.gear = g;
+      this.sound('tap');
+      return true;
+    }
+
     things() {
       const V = this.view;
       return [...V.traffic, ...V.obst, ...V.chai, ...V.shots, ...V.sparks, this.pier];
@@ -477,7 +574,7 @@
     }
 
     get stars() {
-      return clamp(5 - Math.max(0, this.clock - R.par) * 0.06 - this.crashes * 0.2 - this.lost * 0.2 - this.challans * 0.3, 1, 5);
+      return clamp(5 - Math.max(0, this.paced - R.par) * 0.06 - this.crashes * 0.2 - this.lost * 0.2 - this.challans * 0.3, 1, 5);
     }
 
     /* ---- player actions */
@@ -500,6 +597,10 @@
       this.punch = 0.34;
       if (!hit) this.tired = 0.7; // a miss costs time, so hammering the button is no defence
       this.sound(hit ? 'hit' : 'whoosh');
+      if (hit) {
+        this.pop(this.quip('pow'), hit.x, 2.1, hit.z, false);
+        this.freeze = 0.06;
+      }
       if (got) this.take('me');
       else this.say(hit ? this.quip('hit') : 'WHOOSH!', !!hit);
     }
@@ -621,14 +722,150 @@
       this.crashes++;
       this.burst((this.x + v.x) / 2, 0.8, this.z - 0.8, 10, 6, 6, 0.8);
       this.sound('crash');
+      // now and then the rider goes over the handlebars, and is back on in a jiffy
+      const fall = this.mode === 'race' && this.view.poses && this.rnd() < R.falls;
+      if (fall) {
+        this.fall = { t: 0, kind: this.pick(['dive', 'flip', 'wheel']), side: side || 1 };
+        this.spinning = R.fall;
+        this.speed = Math.max(this.speed, 14);
+        this.sound('fall');
+      }
       if (this.mine) {
         this.spill(this.dist, this.x, this.gali, 'me');
         this.say('PARCEL GIRA! PICK IT UP!');
         this.write('crash', true);
       } else {
-        this.say(this.quip('crash'));
+        this.say(this.quip(fall ? 'fall' : 'crash'));
         this.write('crash');
       }
+    }
+
+    /* the scooter slides on its side while the rider flies, lands, gets up and runs back to it */
+    falling(dt) {
+      const F = this.fall;
+      const t0 = F.t;
+      F.t += dt;
+      const t = F.t;
+      const ease = (u) => 1 - (1 - u) * (1 - u);
+      this.yaw = t < 1.22 ? F.side * 1.15 * ease(Math.min(1, t / 0.5)) : F.side * 1.15 * Math.max(0, 1 - (t - 1.22) / 0.14);
+      if (t0 < 0.55 && t >= 0.55) {
+        this.shake = 0.3;
+        this.sound('drop');
+        const P = this.fallAt();
+        this.burst(P.x, 0.2, P.z, 4, 3, 6, 1.9);
+      }
+      if (t > 0.55 && t < 0.92) {
+        const P = this.fallAt();
+        this.source('slide', 26, dt, () =>
+          this.puff(P.x + (this.rnd() - 0.5) * 0.6, 0.12, P.z + 0.3, (this.rnd() - 0.5) * 1.2, 0.5, -this.speed * 0.7, 0.12, 1.2, 0.36, 0.7, 1.9),
+        );
+      }
+      if (t0 < 1.36 && t >= 1.36) this.sound('boing');
+      if (t >= R.fall) {
+        this.fall = null;
+        this.spinning = 0;
+      }
+    }
+
+    /* where the thrown rider is, relative to the scooter: x across, z along (ahead is negative), y of the chest,
+       the pose, and its turns. Times as in falling(). */
+    fallAt() {
+      const F = this.fall;
+      const t = F.t;
+      const k = F.kind;
+      const sm = (u) => u * u * (3 - 2 * u);
+      const L = k === 'dive' ? -5.6 : k === 'flip' ? -4.6 : -3.8;
+      const W = k === 'wheel' ? F.side * 2.2 : 0;
+      const o = { x: 0, z: 0, y: 0, pose: 'star', rx: 0, ry: 0, rz: 0, lie: true };
+      if (t < 0.55) {
+        const u = t / 0.55;
+        o.z = -0.4 + (L + 0.4) * (1 - (1 - u) * (1 - u));
+        o.x = W * u;
+        o.y = 1.2 + (0.17 - 1.2) * u + (k === 'flip' ? 2.3 : k === 'dive' ? 1.3 : 1.7) * Math.sin(Math.PI * u);
+        if (k === 'dive') {
+          o.pose = 'stretch';
+          o.rx = (-Math.PI / 2) * Math.min(1, u * 2.4);
+          o.rz = 0.25 * Math.sin(u * 9);
+        } else if (k === 'flip') o.rx = (-7 * Math.PI * sm(u)) / 2;
+        else {
+          o.rz = F.side * -4 * Math.PI * sm(u);
+          o.rx = (Math.PI / 2) * sm(Math.max(0, (u - 0.7) / 0.3));
+        }
+      } else if (t < 0.92) {
+        const u = (t - 0.55) / 0.37;
+        o.z = L - 1.3 * (1 - (1 - u) * (1 - u));
+        o.x = W;
+        o.y = 0.17 + (k === 'dive' ? 0 : 0.3 * Math.max(0, Math.sin(Math.PI * Math.min(1, u * 2.2))));
+        if (k === 'dive') {
+          o.pose = 'stretch';
+          o.rx = -Math.PI / 2;
+          o.rz = 0.12 * Math.sin(t * 40);
+        } else o.rx = Math.PI / 2;
+      } else {
+        o.lie = false;
+        const end = L - 1.3;
+        const v = this.view.poses;
+        if (t < 1.02) {
+          const u = (t - 0.92) / 0.1;
+          o.z = end;
+          o.x = W;
+          o.pose = 'runA';
+          o.y = v.runA.foot + 0.35 * Math.sin(Math.PI * u);
+        } else if (t < 1.36) {
+          const u = sm((t - 1.02) / 0.34);
+          o.z = end + (-0.7 - end) * u;
+          o.x = W * (1 - u);
+          o.pose = Math.floor(t * 11) % 2 ? 'runA' : 'runB';
+          o.ry = Math.PI; // facing the scooter
+          o.y = v.runA.foot + 0.06 * Math.abs(Math.sin(t * 34));
+        } else {
+          const u = Math.min(1, (t - 1.36) / (R.fall - 1.36));
+          o.z = -0.7 * (1 - u);
+          o.pose = 'runA';
+          o.ry = Math.PI * (1 - sm(Math.min(1, u * 2)));
+          o.y = v.runA.foot + (0.25 - v.runA.foot * 0.6) * u + 0.7 * Math.sin(Math.PI * u);
+        }
+      }
+      o.x += this.x;
+      o.z += this.z;
+      return o;
+    }
+
+    /* ---- Vimal ki pichkari: a rival up ahead turns and spits paan back. Steer out of the aim, or ride blind. */
+    spitting(dt) {
+      const V = this.view;
+      const S = this.spit;
+      if (!S) {
+        this.spitCool -= dt;
+        if (this.spitCool > 0 || this.clock < 8 || this.waiting || this.fall) return;
+        const r = V.rivals.find((q) => {
+          const ahead = this.z - q.z;
+          return q.seen && q.stun <= 0 && ahead > R.spitAhead[0] && ahead < R.spitAhead[1] && Math.abs(q.x - this.x) < 3.2;
+        });
+        if (!r || this.rnd() > dt * 0.7) return;
+        this.spit = { r, t: 0, fly: false };
+        this.spitCool = 10 + this.rnd() * 8;
+        this.say(this.quip('aim'));
+        this.sound('warn');
+        return;
+      }
+      S.t += dt;
+      const r = S.r;
+      if (!S.fly) {
+        if (r.stun > 0 || !r.seen) return void (this.spit = null); // knocked down before it could spit
+        if (S.t < R.spitWarn) return;
+        Object.assign(S, { fly: true, t: 0, ox: r.x, aim: this.x });
+        this.sound('spit');
+        return;
+      }
+      if (S.t < R.spitFly) return;
+      this.spit = null;
+      if (Math.abs(this.x - S.aim) < R.spitMiss && !this.fall) {
+        this.splats++;
+        this.splat();
+        this.sound('splat');
+        this.say(this.quip('spit'));
+      } else this.say(this.quip('dodge'), true);
     }
 
     /* ---- in and out of the galis */
@@ -697,6 +934,11 @@
     /* ---- one frame, in steps no longer than 1/60 s */
     step(dt) {
       if (!this.mode) return; // the base constructor steps nothing
+      if (this.freeze > 0) {
+        // hit-stop: the world all but stops for a blink when a chappal lands
+        this.freeze -= dt;
+        dt *= 0.12;
+      }
       const n = Math.max(1, Math.ceil(dt * 60 - 0.2));
       for (let i = 0; i < n; i++) this.rules(dt / n);
       this.t += dt;
@@ -714,6 +956,7 @@
       // ---- player
       if (racing) {
         this.clock += dt;
+        this.paced += (dt * this.top) / 42;
         this.nextChat -= dt;
         this.tired -= dt;
         if (this.charge >= 0) this.charge = Math.min(1, this.charge + dt * 1.15);
@@ -726,11 +969,15 @@
         this.speed *= Math.exp(-9 * dt);
         this.said.wait || ((this.said.wait = 1), this.say('WAIT FOR THE THIEF!'), this.sound('warn'));
       }
-      const want = !racing || this.waiting ? 0 : this.brake ? R.brakeSpeed : this.boost > 0 ? R.boostSpeed : R.maxSpeed;
+      const top = this.top;
+      this.pace += (top / 42 - this.pace) * Math.min(1, dt * 1.5);
+      let want = !racing || this.waiting ? 0 : this.brake ? Math.min(R.brakeSpeed, top) : this.boost > 0 ? top + R.boostExtra : top;
+      const F = this.fall;
+      if (F && F.t < 1.3) want = 6; // the scooter skids on without its rider
       this.boost -= dt;
       this.speed += (want - this.speed) * dt * 2.8;
       if (!racing && this.speed < 0.3) this.speed = 0;
-      const steer = racing ? this.input : clamp(-this.x * 0.5, -1, 1) * (this.speed > 2 ? 1 : 0);
+      const steer = racing ? (F ? 0 : this.input) : clamp(-this.x * 0.5, -1, 1) * (this.speed > 2 ? 1 : 0);
       this.vx += (steer * (this.gali ? 10 : 14) - this.vx) * dt * 8;
       // bends carry the scooter outwards; on the bridge the wind takes over
       const turn = this.gali
@@ -758,8 +1005,11 @@
         const clear = v.half + 0.5;
         if (v && Math.abs(this.x - v.x) < clear && this.z - v.z < v.back + 1.4 && v.z - this.z < v.front + 1.4)
           this.x = clamp(this.x + this.throwTo * 9 * dt, -this.edge, this.edge);
-        const u = 1 - this.spinning / R.spin;
-        this.yaw = this.throwTo * -12.566 * (1 - (1 - u) * (1 - u));
+        if (F) this.falling(dt);
+        else {
+          const u = 1 - this.spinning / R.spin;
+          this.yaw = this.throwTo * -12.566 * (1 - (1 - u) * (1 - u));
+        }
         if (!this.spinning) this.yaw = 0;
       } else this.yaw += (-this.vx * 0.018 - this.yaw) * Math.min(1, dt * 14);
 
@@ -772,6 +1022,7 @@
       if (racing) {
         this.contest(dt);
         this.pickups();
+        this.spitting(dt);
         this.finish();
       }
       this.throws(dt);
@@ -910,6 +1161,7 @@
       const lost = this.mode !== 'race';
       r.cool -= dt;
       r.sprint -= dt;
+      r.knock = Math.max(0, r.knock - dt);
       if (r.stun > 0) {
         r.stun -= dt;
         r.turn += dt * 15;
@@ -920,15 +1172,16 @@
         const whole = Math.round(r.turn / 6.2832) * 6.2832;
         r.turn = Math.abs(whole - r.turn) < 0.02 ? 0 : r.turn + (whole - r.turn) * Math.min(1, dt * 10);
         // ---- how fast
-        let v = r.cruise * (r.gali ? 0.92 : 1);
+        const p = this.pace;
+        let v = r.cruise * p * (r.gali ? 0.92 : 1);
         if (gap > 35) v *= 1 - Math.min(0.24, (gap - 35) * 0.0035) * (this.dist > R.dropAt - 500 ? 0.55 : 1);
         if (gap < -20) v *= 1 + Math.min(0.4, (-20 - gap) * 0.006);
-        if (r.sprint > 0) v += 13;
+        if (r.sprint > 0) v += 13 * p;
         else if (racing && this.rnd() < dt * 0.045) r.sprint = 2;
         // a thief breaks away in front of the player, then tires: always catchable, never left behind
-        if (has) v = gap < 14 && racing ? clamp(this.speed + 9, 34, 56) : Math.min(v, r.cruise) * R.carrier;
+        if (has) v = gap < 14 && racing ? clamp(this.speed + 9 * p, 34 * p, 56 * p) : Math.min(v, r.cruise * p) * R.carrier;
         const door = R.dropAt - r.s;
-        if (has && gap < -40) v = 56;
+        if (has && gap < -40) v = 56 * p;
         if (has && door < 45) v = 17; // looking for the house number
         if (racing && !has && !this.mine && door < 28) v = 0; // the rest loiter at the door
         const hunter = racing && this.mine && r.seen && this.hunter === r;
@@ -1062,6 +1315,7 @@
       this.charge = -1;
       this.spinning = 0;
       this.yaw = 0;
+      this.fall = this.spit = null;
       this.threat = this.hunter = null;
       if (this.gali) this.leave(); // beaten while in a gali: stop on the main road
       if (won) this.burst(this.x, 1.6, this.z - 2, 16, 7, 8, 1.9);
@@ -1091,6 +1345,14 @@
         if (!(s.life > 0)) continue;
         s.life -= dt;
         s.age += dt;
+        if (s.back) {
+          // a chappal that landed bounces off the helmet, spinning, and drops behind
+          s.vy -= 22 * dt;
+          s.y = Math.max(0.05, s.y + s.vy * dt);
+          s.z -= (this.speed - 5) * dt;
+          s.x += s.vx * dt;
+          continue;
+        }
         s.z -= (this.speed + s.speed) * dt;
         const kind = DC.POWERUPS[s.kind].id;
         if (kind === 'sutli') s.y = Math.max(0.4, 1.8 + 5.5 * s.age - 9 * s.age * s.age);
@@ -1107,8 +1369,16 @@
             s.life = 0;
             const had = this.parcel.holder === r;
             this.down(r, R.throwStun);
+            r.knock = 0.8; // thrown up and over
             if (s.kind) this.burst(r.x, 0.9, r.z, s.kind === 2 ? 16 : 12, s.kind === 2 ? 11 : 8, s.kind === 2 ? 12 : 9, s.kind === 2 ? 1.5 : 0.6);
-            this.sound(s.kind ? 'blast' : 'hit');
+            else {
+              Object.assign(s, { back: true, life: 0.8, vy: 7.5, vx: (this.rnd() - 0.5) * 6 });
+              this.burst(r.x, 1.6, r.z, 14, 9, 7, 1.8);
+              this.freeze = 0.11;
+              this.shake = Math.max(this.shake, 0.22);
+            }
+            this.pop(s.kind ? (s.kind === 2 ? 'BOOM!' : 'DHAMAKA!') : this.quip('pow'), r.x, 2.3, r.z, true);
+            this.sound(s.kind ? 'blast' : 'thwack');
             if (had) this.spill(r.s, r.x, r.gali, r);
             this.say(had ? 'PARCEL GIRA! GRAB IT!' : this.quip('hit'), true);
           }
@@ -1118,8 +1388,11 @@
     /* lean, suspension and wheels of the hero, from the same state the rules moved */
     motion(dt) {
       const k = this.speed / 42;
-      this.lean +=
-        (clamp(-this.vx * 0.034, -0.48, 0.48) + (this.spinning > 0 ? this.throwTo * 0.3 : -this.curve * this.speed * 4) - this.lean) * Math.min(1, dt * 11);
+      const F = this.fall;
+      if (F) this.lean += ((F.t > 0.06 && F.t < 1.26 ? F.side * 1.36 : 0) - this.lean) * Math.min(1, dt * (F.t < 1.26 ? 9 : 16));
+      else
+        this.lean +=
+          (clamp(-this.vx * 0.034, -0.48, 0.48) + (this.spinning > 0 ? this.throwTo * 0.3 : -this.curve * this.speed * 4) - this.lean) * Math.min(1, dt * 11);
       this.steer += (clamp(-this.vx * 0.012, -0.2, 0.2) - this.steer) * Math.min(1, dt * 10);
       this.spin -= (this.speed / 0.235) * dt;
       const rough = Math.sin(this.dist * 0.9) * Math.sin(this.dist * 0.31) + 0.5 * Math.sin(this.dist * 2.1);
@@ -1164,8 +1437,57 @@
         r.root.rotation.y = r.turn - r.vx * 0.018;
         r.lean.rotation.z = r.tilt;
         r.lean.position.y = Math.abs(r.tilt) > 0.5 ? 0.06 : 0;
+        if (r.knock > 0) {
+          // a chappal throws the rider and scooter up into a barrel roll
+          const u = 1 - r.knock / 0.8;
+          r.lean.position.y += 1.5 * Math.sin(Math.PI * Math.min(1, u * 1.15));
+          r.lean.rotation.z += (r.side || 1) * -6.2832 * (1 - (1 - u) * (1 - u));
+        }
         r.wheels.forEach((w) => (w.rotation.x -= 0.9));
         r.blob.position.set(r.x, 0.011, r.z);
+        // dizzy stars round the helmet while it is down
+        const dizzy = r.stun > 0 && r.knock <= 0;
+        const hx = r.x - Math.sin(r.tilt) * 1.55;
+        const hy = 0.25 + Math.cos(r.tilt) * 1.55;
+        r.stars.forEach((g, i) => {
+          g.visible = dizzy;
+          if (!dizzy) return;
+          const a = t * 7 + i * 2.094;
+          g.position.set(hx + Math.cos(a) * 0.38, hy + 0.1 * Math.sin(a * 2), r.z + Math.sin(a) * 0.38);
+          g.rotation.set(0, t * 9, t * 5);
+          g.scale.setScalar(0.085);
+        });
+      }
+      for (const r of V.rivals) if (!r.seen) r.stars.forEach((g) => (g.visible = false));
+
+      // the paan: a red blob swells at the spitter's mouth, then a string of drops arcs back to the player
+      const Q = this.spit;
+      V.spit.forEach((g, i) => {
+        g.visible = !!Q && Q.r.seen && (Q.fly || i === 0);
+        if (!g.visible) return;
+        if (!Q.fly) {
+          g.position.set(Q.r.x, 1.75, Q.r.z + 0.35);
+          g.scale.setScalar(0.07 + 0.05 * Math.abs(Math.sin(t * 16)));
+          return;
+        }
+        const u = clamp(Q.t / R.spitFly - i * 0.045, 0, 1);
+        g.visible = u > 0 && u < 1;
+        g.position.set(Q.ox + (Q.aim - Q.ox) * u, 1.75 + (1.5 - 1.75) * u + 1.1 * Math.sin(Math.PI * u), Q.r.z + (this.z - 0.6 - Q.r.z) * u);
+        g.rotation.set(t * 11 + i, t * 7, 0);
+        g.scale.set(0.11 - i * 0.008, 0.08, 0.13 - i * 0.008);
+      });
+
+      // a rider thrown off the scooter
+      const H = V.hero;
+      const F = this.fall;
+      const off = !!F && !!V.poses && F.t > 0.05 && F.t < R.fall - 0.04;
+      H.rider.visible = !off;
+      V.faller.visible = off;
+      if (off) {
+        const o = this.fallAt();
+        for (const k in V.poses) V.poses[k].visible = k === o.pose;
+        V.faller.position.set(o.x, o.y, o.z);
+        V.faller.rotation.set(o.rx, o.ry, o.rz, o.ry ? 'YXZ' : 'XZY');
       }
       for (const v of V.traffic) if (v.off) v.g.position.z = 9999;
       for (const c of V.chai) {

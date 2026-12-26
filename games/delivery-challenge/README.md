@@ -11,12 +11,16 @@ There is one parcel. The first of four riders to the pickup (1,120 m) takes it; 
 - **Galis:** archways on the left lead into lanes 5.4 m wide that cut 200 to 300 m off the road, with cows, handcarts, drums and cricket. Rivals use them too.
 - **At the door without the parcel** you wait, and can still ambush the thief.
 - **Sea Link:** crosswinds, and a challan for boosting past a camera.
+- **Gears:** three, on the speedometer: 42, 57 and 80 km/h (22, 30 and 42 m/s). Races start in the middle one; the game keeps your choice. Rivals ride at the pace of your gear, so a lower gear is easier, not slower to win. The rating counts time at top-gear pace, so no gear is penalised.
+- **Comic falls:** half of all crashes throw the rider off: a superman dive, a somersault or a cartwheel. The scooter skids on its side, the rider gets up, runs back and is riding again 1.5 s after the hit. Nothing can hit the scooter meanwhile.
+- **Vimal ki pichkari:** a rival 7 to 30 m ahead and within about 3 m across may turn and spit paan back, after a warning ("VIMAL AA RAHA HAI!", two beeps, a red blob at its mouth). Steer more than 1.15 m off where you were when it spat and it misses; otherwise red paan covers about three quarters of the screen for 3.4 s.
+- **Chappal hits:** the world stops for a blink, the rival and scooter go up into a barrel roll, the chappal bounces off the helmet, sparks fly and a comic word (THWACK!, DHISHUM!) bursts where it landed; stars circle the rider's head while it is down.
 - The customer writes to you and rates the delivery.
 
 Maps (`DC.ROUTES` in `js/race.js`): Andheri West to Carter Road, Girgaon to Marine Drive, Bandra to Worli. Each is a list of 100 m blocks: `street`, `metro`, `sea`, `link`, and the galis `chawl` and `bazaar`. `street` is in `assets/pack.js`; the others are one script each and load when a map is picked.
 
-Base numbers come from the prototype (`DC.RULES`): 42 m/s, 62 with chai, spin 0.75 s.
-Keys: A/D or arrows steer, S brake, P punch, Space hold and release to throw, C camera, Esc pause. Touch has a button for each except the camera.
+Base numbers come from the prototype (`DC.RULES`): 42 m/s (now top gear), 20 more with chai, spin 0.75 s.
+Keys: A/D or arrows steer, S brake, W or ↑ gear up, Q gear down, 1 to 3 pick a gear, P punch, Space hold and release to throw, C camera, Esc pause. Touch has a button for each except the camera.
 URL: `?seed=5` (same race every time), `map=andheri|girgaon|sealink`, `q=cpu|phone|high`, `scale=0.5`.
 
 Differences from the prototype, all deliberate: everything above except the punch, the throws and the chai; and
@@ -30,22 +34,22 @@ Differences from the prototype, all deliberate: everything above except the punc
 
 The road is straight for the rules and the light; `bend()` in `js/shaders.js` curves the picture. Anything new that is drawn must go through it.
 
-Balance, 12 simulated races per map: a rider who punches in time and dodges wins 10 to 11, one who only steers wins 0 to 2. The simulated rider reacts faster than a person.
+Balance, 8 simulated races per map and gear (144 in all, with falls and spit on): a rider who punches in time and dodges wins 8 of 8 in every gear on every map; one who only steers wins none. The simulated rider reacts faster than a person.
 
 Files: `js/race.js` (routes, rules, rivals, galis), `js/game.js` (lobby, HUD, input, cameras), `js/audio.js` (synthesised sound), `js/device.js` (quality tier, resolution governor), `game.css`.
 
-Not in yet: pedestrians crossing, signals, Vimal Ki Pichkari, Nimbu Mirchi, Papa Ki Pari.
+Not in yet: pedestrians crossing, signals, Nimbu Mirchi, Papa Ki Pari.
 
 Measured during whole races, SwiftShader on 4 cores, all 14 techniques on, governor on:
 
 | Map | Window | Palette | Average | Worst second | p95 frame |
 | --- | --- | --- | --- | --- | --- |
-| Andheri | 390×844 | Night | 34.2 fps | 31.0 | 33 ms |
+| Andheri | 390×844 | Night | 32.6 fps | 26.3 | 50 ms |
 | Girgaon | 390×844 | Night | 34.7 fps | 31.5 | 33 ms |
 | Sea Link | 390×844 | Day | 32.2 fps | 23.2 | 50 ms |
 | Andheri | 1280×720 | Day | 32.3 fps | 23.6 | 34 ms |
 
-About 130k triangles and 340 draw calls a frame at most. The first 3 s of each race are left out while the governor settles. Not measured on a real phone.
+About 130k triangles and 340 draw calls a frame at most. The Andheri phone row was measured again with gears, falls and spit in (it was 34.2 fps, 31.0, 33 ms); the others are from before them. The first 3 s of each race are left out while the governor settles. Not measured on a real phone.
 
 # 100 m testbed
 
@@ -117,4 +121,4 @@ The 15k budget and "photorealistic street, detailed scooter and rider" cannot bo
 ## Rebuilding assets
 
 Python 3.13 with `bpy`, `numpy`, `scipy`, `scikit-image`, `Pillow`, `OpenEXR`. The shared scripts are in [`workshop/blender`](../../workshop), the ones for this game's streets, race and packing in `tools/`. Each states its arguments at the top. `workshop/fetch.sh` downloads the sources.
-Order: `signs.js` (once for `signs.html`, once for `tools/labels.html`) → `atlas.py`, `textures.py`, `leaf.py` → `sheet.py` → `vehicles.py`, `tools/street.py`, `tools/areas.py` (once per area), `tools/race.py` → `tools/pack.py`.
+Order: `signs.js` (once for `signs.html`, once for `tools/labels.html`) → `atlas.py`, `textures.py`, `leaf.py` → `sheet.py` → `vehicles.py`, `tools/street.py`, `tools/areas.py` (once per area), `tools/race.py`, `tools/falls.py` (the rider's fall poses) → `tools/pack.py`.

@@ -9,6 +9,7 @@ Approved exceptions:
 - **Surfing mode** (`games/surf`), approved by the project owner on 2026-12-26 as a new feature. The exception covers this mode only.
 - **Landing page redesign** (`index.html`, `games.js`, `covers/`) as Ekdum Games, approved by the project owner on 2026-12-26. It covers the banner, the Continue row and the posters. Not covered: garage, changeable controls, accounts, search.
 - **Ekdum link** (`.ekdum`) on the start screen of every game, back to the landing page, approved by the project owner on 2026-12-26.
+- **Delivery Challenge: gears and speedometer, comic falls, Vimal ki pichkari, chappal hits** (`games/delivery-challenge`), approved by the project owner on 2026-12-26.
 
 ## Surf (`games/surf`)
 

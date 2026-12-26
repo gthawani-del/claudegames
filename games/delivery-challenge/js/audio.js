@@ -142,6 +142,13 @@
         warn: () => (this.tone(880, 0, 0.1, 0.2, 'square'), this.tone(880, 0.16, 0.1, 0.2, 'square')),
         lose: () => run(['E4', 'D#4', 'D4', 'C#4'], 0.2, 0.4, 0.2),
         tap: () => this.tone(660, 0, 0.06, 0.08),
+        // a chappal on a helmet: a slap, a hollow knock and a ring
+        thwack: () => (this.hiss(5200, 0.09, 1.1, 'highpass'), this.tone(210, 0, 0.16, 0.5, 'square', 90), this.tone(1320, 0.02, 0.32, 0.09, 'sine', 1180)),
+        // thrown off: a slide whistle down, then the scooter on the road
+        fall: () => (this.tone(1400, 0, 0.5, 0.13, 'sine', 260), this.hiss(3600, 0.6, 0.6, 'lowpass', 240), this.tone(90, 0.42, 0.2, 0.45, 'sine', 50)),
+        boing: () => (this.tone(180, 0, 0.26, 0.22, 'sine', 620), this.tone(360, 0.05, 0.2, 0.08, 'triangle', 980)),
+        spit: () => (this.hiss(1400, 0.16, 0.5, 'bandpass', 380), this.tone(240, 0, 0.08, 0.15, 'square', 140)),
+        splat: () => (this.hiss(900, 0.5, 1.0, 'lowpass', 120), this.tone(160, 0, 0.22, 0.4, 'sine', 55), this.hiss(2600, 0.14, 0.5, 'bandpass', 600)),
       })[name]();
     }
   };

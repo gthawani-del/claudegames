@@ -157,6 +157,7 @@
     }
     function lobby() {
       race.grid('lobby', 7);
+      unsplat();
       pause(false);
       $('#result').hidden = true;
       sync();
@@ -168,6 +169,8 @@
       audio.start();
       release();
       race.unfiltered = opt.raw;
+      race.gear = Math.min(2, Math.max(0, +store.get('gear', R.gear) | 0));
+      unsplat();
       race.grid('race', arg.get('seed') ? +arg.get('seed') : (Math.random() * 1e9) | 0);
       $('#result').hidden = true;
       show('race');
@@ -177,6 +180,7 @@
       audio.play('done');
       app.shown = {};
       ['#chat', '#fork', '#e-left', '#e-right', '#wipe', '#flash'].forEach((q) => ($(q).hidden = true));
+      document.querySelectorAll('.pow').forEach((e) => e.remove());
     }
     function pause(on) {
       app.paused = on && app.mode === 'race';
@@ -219,6 +223,143 @@
     }
     race.chat = (text) => (flashUp('#chat', 3600).querySelector('span').textContent = text);
     race.flash = () => flashUp('#flash', 350);
+
+    /* comic words over a hit: x, y, z in the world */
+    const pv = new V3();
+    race.pop = (text, x, y, z, big) => {
+      pv.set(x, y, z).project(view.camera);
+      if (pv.z > 1 || Math.abs(pv.x) > 1.2 || Math.abs(pv.y) > 1.2) return;
+      const [W, H] = view.css;
+      const el = document.createElement('b');
+      el.className = 'pow' + (big ? ' big' : '');
+      el.textContent = text;
+      el.style.left = ((pv.x + 1) / 2) * W + 'px';
+      el.style.top = Math.max(60, ((1 - pv.y) / 2) * H) + 'px';
+      $('#hud').append(el);
+      setTimeout(() => el.remove(), 800);
+    };
+
+    /* paan spat on the screen: red blobs over three quarters of it, which drip and then fade */
+    const splat = $('#splat');
+    let splatTimer = 0;
+    let drips = [];
+    function unsplat() {
+      clearTimeout(splatTimer);
+      drips = [];
+      splat.style.transition = 'none';
+      splat.style.opacity = 0;
+    }
+    race.splat = () => {
+      const [W, H] = view.css;
+      const w = (splat.width = Math.round(W / 2));
+      const h = (splat.height = Math.round(H / 2));
+      const g = splat.getContext('2d', { willReadFrequently: true });
+      const rnd = Math.random;
+      const shade = (cx, cy, R) => {
+        const f = g.createRadialGradient(cx - R * 0.25, cy - R * 0.3, R * 0.05, cx, cy, R * 1.3);
+        f.addColorStop(0, '#c4381c');
+        f.addColorStop(0.55, '#952313');
+        f.addColorStop(1, '#5a1409');
+        return f;
+      };
+      const blob = (cx, cy, R) => {
+        g.fillStyle = shade(cx, cy, R);
+        g.beginPath();
+        const ph = [rnd() * 6, rnd() * 6, rnd() * 6];
+        for (let i = 0; i <= 72; i++) {
+          const a = (i / 72) * 6.2832;
+          const r = R * (0.82 + 0.1 * Math.sin(a * 3 + ph[0]) + 0.07 * Math.sin(a * 7 + ph[1]) + 0.05 * Math.sin(a * 13 + ph[2]));
+          g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+        g.fill();
+        // spikes thrown out of the blob, each ending in a drop
+        for (let i = 0; i < 16; i++) {
+          const a = rnd() * 6.2832;
+          const len = R * (1.05 + rnd() * 0.75);
+          const wd = R * (0.05 + rnd() * 0.08);
+          const ex = cx + Math.cos(a) * len;
+          const ey = cy + Math.sin(a) * len;
+          g.beginPath();
+          g.moveTo(cx + Math.cos(a + 1.57) * wd * 2, cy + Math.sin(a + 1.57) * wd * 2);
+          g.lineTo(ex, ey);
+          g.lineTo(cx + Math.cos(a - 1.57) * wd * 2, cy + Math.sin(a - 1.57) * wd * 2);
+          g.fill();
+          g.beginPath();
+          g.arc(ex, ey, wd * (1 + rnd()), 0, 6.2832);
+          g.fill();
+        }
+        // a wet shine
+        g.fillStyle = 'rgba(255, 210, 200, 0.1)';
+        g.beginPath();
+        g.ellipse(cx - R * 0.35, cy - R * 0.38, R * 0.28, R * 0.12, -0.6, 0, 6.2832);
+        g.fill();
+        for (let i = 0; i < 3; i++)
+          drips.push({
+            x: cx + (rnd() - 0.5) * R * 1.3,
+            y: cy + R * 0.6,
+            r: R * (0.04 + rnd() * 0.04),
+            v: h * (0.06 + rnd() * 0.12),
+            R,
+          });
+      };
+      const covered = () => {
+        const d = g.getImageData(0, 0, w, h).data;
+        let n = 0;
+        let all = 0;
+        for (let i = 3; i < d.length; i += 4 * 9) {
+          all++;
+          if (d[i] > 128) n++;
+        }
+        return n / all;
+      };
+      g.clearRect(0, 0, w, h);
+      drips = [];
+      const big = Math.max(w, h);
+      blob(w * (0.4 + rnd() * 0.2), h * (0.38 + rnd() * 0.2), big * 0.3);
+      for (let k = 0; k < 12 && covered() < 0.74; k++) blob(w * (0.1 + rnd() * 0.8), h * (0.12 + rnd() * 0.76), big * (0.13 + rnd() * 0.12));
+      g.fillStyle = '#86210f';
+      for (let i = 0; i < 70; i++) {
+        g.beginPath();
+        g.arc(rnd() * w, rnd() * h, 1 + rnd() * big * 0.012, 0, 6.2832);
+        g.fill();
+      }
+      // bits of supari and kattha in it, so it reads as paan
+      for (let i = 0; i < 90; i++) {
+        g.fillStyle = rnd() < 0.6 ? 'rgba(214, 170, 110, 0.85)' : 'rgba(70, 30, 12, 0.8)';
+        const x = rnd() * w;
+        const y = rnd() * h;
+        g.fillRect(x, y, 1 + rnd() * 3, 1 + rnd() * 2.5);
+      }
+      clearTimeout(splatTimer);
+      splat.style.transition = 'none';
+      splat.style.opacity = 1;
+      app.splatAt = performance.now();
+      splatTimer = setTimeout(
+        () => {
+          splat.style.transition = 'opacity 2s ease-in';
+          splat.style.opacity = 0;
+          splatTimer = setTimeout(unsplat, 2000);
+        },
+        (R.splat - 2) * 1000,
+      );
+    };
+    /* the drops run down while it is fresh */
+    function drip(dt) {
+      if (!drips.length || app.paused) return;
+      const g = splat.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#7d1d0d';
+      for (const d of drips) {
+        if (d.v <= 0) continue;
+        const y = d.y + d.v * dt;
+        g.fillRect(d.x - d.r, d.y, d.r * 2, y - d.y);
+        g.beginPath();
+        g.arc(d.x, y, d.r * 1.25, 0, 6.2832);
+        g.fill();
+        d.y = y;
+        d.v -= dt * d.v * 0.7;
+        if (d.v < 4) d.v = 0;
+      }
+    }
     race.warp = (dx) => {
       cx += dx * (view.camera.aspect < 1 ? 0.92 : 0.8); // the camera jumps with the scooter
       flashUp('#wipe', 620);
@@ -309,6 +450,25 @@
       e.currentTarget.classList.add('down');
     });
     for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('#b-punch').addEventListener(n, (e) => e.currentTarget.classList.remove('down'));
+    /* gears: the buttons beside the dial; the choice is kept for the next race */
+    function shift(d) {
+      if (app.mode !== 'race' || app.paused) return;
+      let moved = false;
+      for (let i = 0; i < Math.abs(d); i++) moved = race.shift(Math.sign(d)) || moved;
+      if (moved) store.set('gear', race.gear);
+    }
+    for (const [q, d] of [
+      ['#gear-up', 1],
+      ['#gear-down', -1],
+    ]) {
+      const el = $(q);
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        shift(d);
+        el.classList.add('down');
+      });
+      for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(n, () => el.classList.remove('down'));
+    }
     addEventListener('contextmenu', (e) => e.target.closest('input') || e.preventDefault());
     const KEYS = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'brake', ArrowDown: 'brake', Space: 'power' };
     addEventListener('keydown', (e) => {
@@ -319,6 +479,9 @@
       if (e.repeat) return;
       if (KEYS[e.code]) press(KEYS[e.code], e.code);
       if (e.code === 'KeyP') race.hitOut();
+      if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'KeyE') (e.preventDefault(), shift(1));
+      if (e.code === 'KeyQ') shift(-1);
+      if (/^Digit[123]$/.test(e.code)) shift(+e.code[5] - 1 - race.gear);
       if (e.code === 'KeyC') store.set('cam', (opt.cam = opt.cam === 'chase' ? 'first' : 'chase'));
     });
     addEventListener('keyup', (e) => KEYS[e.code] && lift(KEYS[e.code], e.code));
@@ -349,7 +512,7 @@
       const k = app.swing;
       const fast = Math.max(0, race.speed - 30) / 32;
       c.near = 0.12;
-      if (racing && opt.cam === 'first') {
+      if (racing && opt.cam === 'first' && !race.fall) {
         c.position.set(race.x - race.lean * 0.9, 1.58 + race.bounce, race.z + 0.06);
         c.near = 0.36; // keeps the rider's own face and collar out of the picture
         c.up.set(-Math.sin(race.lean * 0.55), Math.cos(race.lean * 0.55), 0);
@@ -464,7 +627,12 @@
         $('#fork').hidden = !f;
         if (f) $('#fork span').textContent = `Gali: ${f.saves} m shorter`;
       }
-      put('#g-speed', String(Math.round(race.speed * R.kmh)));
+      const kmh = race.speed * R.kmh;
+      put('#g-speed', String(Math.round(kmh)));
+      put('#g-gear', 'GEAR ' + (race.gear + 1));
+      if (app.shown.gear !== race.gear) $('#meter').dataset.gear = app.shown.gear = race.gear;
+      const deg = Math.round(-135 + (Math.min(125, kmh) / 120) * 270);
+      if (app.shown.deg !== deg) $('#needle').style.transform = `rotate(${(app.shown.deg = deg)}deg)`;
       put('#p-name', DC.POWERUPS[race.power].name);
       if (app.shown.kind !== race.power) $('#b-power').dataset.kind = app.shown.kind = race.power;
       const on = race.charge >= 0;
@@ -478,6 +646,7 @@
     /* ------------------------------------------------------------ loop */
     app.frame = (dt) => {
       if (!app.paused) race.step(dt);
+      drip(dt);
       race.pose();
       placeCamera(dt);
       view.render(race);
@@ -514,6 +683,8 @@
     view.r.compile(view.scene, view.camera); // no shader hitch on the first chai or bomb
     view.r.compile(view.fx, view.camera);
     pickMap(); // the first areas load while the lobby is already up
+    // the rider's falls come after, and the race does without them until they have
+    setTimeout(() => DC.loadArea(assets, 'falls').then(() => view.addFalls(), console.error), 1500);
     lobby();
     for (let i = 0; i < 6; i++) app.frame(1 / 60);
     $('#load').hidden = true;
