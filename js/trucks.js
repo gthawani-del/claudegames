@@ -499,6 +499,12 @@ export function buildTruck(spec, opts) {
   for (const a of [0, 2.1, -2.1]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.17, 0.02).translate(0, -0.085, 0), mInterior); sp.rotation.z = a; wheelGrp.add(sp); }
   const marker = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.03).translate(0, 0.19, 0), new THREE.MeshBasicMaterial({ color: 0xff5a1f })); wheelGrp.add(marker);
 
+  if (opts.glb) {   // Blender-built body and wheels replace the code-built meshes; everything that moves or is hidden stays
+    const keep = new Set([cockpit, interior, pole, flag]);
+    for (const c of [...body.children]) if (!keep.has(c)) body.remove(c);
+    body.add(opts.glb.body.clone());
+    for (const w of wheels) { w.spin.clear(); const m = opts.glb.wheel.clone(); if (w.x < 0) m.rotation.y = Math.PI; w.spin.add(m); }
+  }
   body.position.y = -WHEEL_R; // chassis origin sits at axle height
   for (const w of wheels) w.pivot.position.y = 0;
   return {

@@ -1,0 +1,4 @@
+{"truck": "saqr", "body_tris": 8248, "glass_tris": 12, "wheel_tris": 2640, "ao_bake_s": 16.0, "render_s": 21.9, "total_tris_4_wheels": 18820}
+{"truck": "oryx", "body_tris": 6564, "glass_tris": 12, "wheel_tris": 2640, "ao_bake_s": 16.0, "render_s": 20.5, "total_tris_4_wheels": 17136}
+{"truck": "ghazal", "body_tris": 7048, "glass_tris": 16, "wheel_tris": 2640, "ao_bake_s": 13.6, "render_s": 21.6, "total_tris_4_wheels": 17624}
+{"truck": "wadi", "body_tris": 7212, "glass_tris": 16, "wheel_tris": 2640, "ao_bake_s": 15.9, "render_s": 20.7, "total_tris_4_wheels": 17788}

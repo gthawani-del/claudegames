@@ -10,6 +10,7 @@
    Controls: keyboard, gamepad, touch (steer pad + pedals). Cameras: chase, far chase, hood, cockpit.
    Device target: desktop browser at High, mid-range Android at Phone quality. */
 import * as THREE from 'three';
+import { loadTruckGLBs } from './truckglb.js';
 import {
   buildTrack, buildHeightfield, makeGround, setErosion, makeTerrainMaterial, buildTerrainMesh, buildOuterTerrain, bakeShadow, naturalHeight,
   makeSky, makeSea, makeSkyUniforms, SUN_PRESETS, sunVector, buildProps, mulberry32, SKY_GLSL,
@@ -126,8 +127,10 @@ async function build() {
   buildFlora(scene, track, ground, tier, rnd, colliders);
   colGrid = makeColliderGrid(colliders);
   await tick(66, 'Building the trucks…');
+  const glbTrucks = (!/[?&]glbtrucks=0/.test(location.search) && store.get('glbTrucks', true)) ? await loadTruckGLBs(TRUCKS, { lite: !tier.high || /[?&]glblite=1/.test(location.search) }) : null;
+  W.glbTrucks = !!glbTrucks;
   for (const spec of TRUCKS) {
-    const model = buildTruck(spec, { high: tier.high, shared });
+    const model = buildTruck(spec, { high: tier.high, shared, glb: glbTrucks && glbTrucks[spec.id] });
     model.eyeAnchor = new THREE.Object3D(); model.eyeAnchor.position.set(0.42, 1.48, 0.0); model.body.add(model.eyeAnchor);
     scene.add(model.root);
     cars.push(new Vehicle(spec, model, W, false));

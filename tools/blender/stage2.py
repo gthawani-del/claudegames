@@ -4,7 +4,7 @@ sys.path.insert(0, '/tmp/bl'); from kit import *
 OUT = os.environ.get('OUT', '/tmp/bl/out'); NAME = os.environ.get('TRUCK', 'saqr')
 bpy.ops.wm.open_mainfile(filepath=f'{OUT}/{NAME}_stage1.blend')
 body = bpy.data.objects[f'{NAME}_body']; glass = bpy.data.objects['glass']
-WHEEL_R = 0.44; HALFW = 0.16; TRACK = 0.88; ZF, ZR = float(os.environ.get('ZF', 1.62)), float(os.environ.get('ZR', -1.55))
+from specs import SPECS; WHEEL_R = 0.44; HALFW = 0.16; TRACK = 0.86; ZF, ZR = SPECS[NAME]['zf'], SPECS[NAME]['zr']
 mt = mat('tyre', (0.025, 0.024, 0.023), 0.92); mr = mat('rim', (0.035, 0.036, 0.038), 0.45, 0.6)
 # --- wheel: lathed tyre carcass + tread and shoulder blocks + ten-spoke rim with a bolted lip ---
 def wheel():
