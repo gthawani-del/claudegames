@@ -1,6 +1,14 @@
 // One entry per game, newest first. Each becomes a card on the landing page.
 self.GAMES = [
   {
+    title: 'Surf',
+    path: 'games/surf/',
+    cover: 'covers/surf.jpg',
+    alt: 'A surfer in mid-air above a glowing green wave, with a low sun behind',
+    about: 'Ride one breaking wave for 45 seconds. Carve, pump and fly before it catches you.',
+    plays: 'Touch, keyboard or gamepad',
+  },
+  {
     title: 'Santa Mech',
     path: 'games/santa-mech/',
     cover: 'games/santa-mech/cover.jpg',

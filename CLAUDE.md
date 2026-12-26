@@ -1,0 +1,16 @@
+# claudegames
+
+## Feature freeze
+
+No new features until the retention test.
+
+Approved exceptions:
+
+- **Surfing mode** (`games/surf`), approved by the project owner on 2026-12-26 as a new feature. The exception covers this mode only.
+
+## Surf (`games/surf`)
+
+- No libraries, build step, asset files or network requests. `index.html` plus `js/`, and it must open from disk. Its card image is in `covers/` for that reason.
+- The wave formula exists twice: `js/wave.js` (physics) and the `SEA` shader in `js/render.js` (picture). Change both together, or the board leaves the water.
+- `js/wave.js` and `js/sim.js` never call `Math.random()`. The same seed and inputs must give the same score.
+- The simulation runs in fixed 1/60 s steps, whatever the display rate.

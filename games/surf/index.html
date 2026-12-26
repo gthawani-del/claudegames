@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Surf</title>
+    <meta name="description" content="Ride one breaking wave for 45 seconds." />
+    <meta name="theme-color" content="#0b1f2c" />
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --deep: #0b1f2c;
+        --foam: #eef3f2;
+        --coral: #ef6a45;
+        --gold: #ffc46b;
+        --dim: #b9c9cc;
+        --l: env(safe-area-inset-left, 0px);
+        --r: env(safe-area-inset-right, 0px);
+        --t: env(safe-area-inset-top, 0px);
+        --b: env(safe-area-inset-bottom, 0px);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+        background: var(--deep);
+        color: var(--foam);
+        font:
+          500 1rem/1.45 'Avenir Next',
+          Avenir,
+          'Segoe UI',
+          Roboto,
+          'Helvetica Neue',
+          sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        border: 0;
+        min-height: 48px;
+        padding: 0 1.4rem;
+        border-radius: 10px;
+        background: #ffffff1f;
+        font-weight: 600;
+        touch-action: manipulation;
+      }
+      button:hover {
+        background: #ffffff33;
+      }
+      button.main {
+        background: var(--coral);
+        color: #1c0a04;
+        font-weight: 700;
+      }
+      button.main:hover {
+        background: #ff8763;
+      }
+      :focus-visible {
+        outline: 3px solid var(--gold);
+        outline-offset: 3px;
+      }
+      .sheet {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 1rem;
+        overflow: auto;
+        padding: calc(1.5rem + var(--t)) calc(1.5rem + var(--r)) calc(2rem + var(--b))
+          calc(1.5rem + var(--l));
+        background: linear-gradient(#0b1f2c00 20%, #0b1f2cd9 85%);
+      }
+      .sheet > * {
+        width: 100%;
+        max-width: 26rem;
+        flex: none;
+      }
+      .sheet.solid {
+        background: #0b1f2ccc;
+        justify-content: safe center;
+      }
+      h1 {
+        font-size: clamp(4.5rem, 22vmin, 9rem);
+        font-weight: 800;
+        line-height: 0.85;
+        letter-spacing: -0.05em;
+        margin-left: -0.05em;
+      }
+      h2 {
+        font-size: 2.4rem;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+      }
+      p {
+        color: var(--dim);
+        text-wrap: pretty;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+      }
+      .row > * {
+        flex: 1 1 8rem;
+      }
+      .link {
+        color: var(--foam);
+        text-underline-offset: 0.2em;
+        padding: 0.7rem 0;
+      }
+      #total {
+        font-size: 4.5rem;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.04em;
+        font-variant-numeric: tabular-nums;
+      }
+      #rec {
+        color: var(--gold);
+        font-weight: 600;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.5rem 1rem;
+        padding: 0.8rem 0;
+        border-block: 1px solid #ffffff2b;
+        font-variant-numeric: tabular-nums;
+      }
+      dt {
+        color: var(--dim);
+      }
+      dd {
+        font-weight: 600;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        min-height: 48px;
+      }
+      input {
+        accent-color: var(--coral);
+      }
+      input[type='checkbox'] {
+        width: 1.5rem;
+        height: 1.5rem;
+      }
+      input[type='range'] {
+        width: 100%;
+        height: 2rem;
+      }
+      fieldset {
+        border: 0;
+        padding: 0;
+      }
+      .seg {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.4rem;
+      }
+      .seg label {
+        flex: 1;
+        justify-content: center;
+        border-radius: 10px;
+        background: #ffffff1f;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .seg input {
+        position: absolute;
+        opacity: 0;
+      }
+      .seg label:has(:checked) {
+        background: var(--foam);
+        color: var(--deep);
+      }
+      .seg label:has(:focus-visible) {
+        outline: 3px solid var(--gold);
+        outline-offset: 3px;
+      }
+      #hud {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        text-shadow: 0 1px 10px #06141d99;
+        font-variant-numeric: tabular-nums;
+      }
+      #tally {
+        position: absolute;
+        top: calc(1rem + var(--t));
+        left: calc(1.2rem + var(--l));
+      }
+      #score {
+        font-size: 2.6rem;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.03em;
+      }
+      #break {
+        margin-top: 0.7rem;
+        width: 9rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+      }
+      #break i {
+        display: block;
+        height: 6px;
+        margin-top: 0.25rem;
+        border-radius: 3px;
+        background: #06141d73;
+        overflow: hidden;
+      }
+      #near {
+        display: block;
+        height: 100%;
+        background: var(--foam);
+        transform-origin: left;
+      }
+      .hot #near {
+        background: var(--coral);
+      }
+      #time {
+        position: absolute;
+        top: calc(1rem + var(--t));
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 2.6rem;
+        font-weight: 800;
+        line-height: 1;
+      }
+      #time.low {
+        color: var(--gold);
+      }
+      #pauseb {
+        position: absolute;
+        top: calc(0.8rem + var(--t));
+        right: calc(1rem + var(--r));
+        width: 48px;
+        padding: 0;
+        pointer-events: auto;
+        background: #06141d59;
+      }
+      #pauseb::before {
+        content: '';
+        display: block;
+        width: 14px;
+        height: 16px;
+        margin: auto;
+        border: solid var(--foam);
+        border-width: 0 4px;
+      }
+      .left #pauseb {
+        right: auto;
+        left: calc(1rem + var(--l));
+      }
+      .left #tally {
+        left: auto;
+        right: calc(1.2rem + var(--r));
+        text-align: right;
+      }
+      .left #near {
+        transform-origin: right;
+      }
+      #pops {
+        position: absolute;
+        left: 50%;
+        top: 21%;
+        transform: translateX(-50%);
+        display: grid;
+        justify-items: center;
+      }
+      #pops div {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+        white-space: nowrap;
+        animation: pop 1.5s both;
+      }
+      #pops b {
+        font-size: 1.7rem;
+        font-weight: 800;
+        color: var(--gold);
+      }
+      @keyframes pop {
+        0% {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        12%,
+        70% {
+          opacity: 1;
+          transform: none;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+      #hint {
+        position: absolute;
+        bottom: calc(2rem + var(--b));
+        inset-inline: 1rem;
+        text-align: center;
+        font-weight: 600;
+        transition: opacity 0.5s;
+      }
+      #hint.gone {
+        opacity: 0;
+      }
+      #wipe {
+        position: absolute;
+        inset-inline: 1rem;
+        top: 36%;
+        text-align: center;
+        font-weight: 600;
+      }
+      #wipe b {
+        display: block;
+        font-size: clamp(3rem, 14vmin, 6rem);
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.04em;
+      }
+      @media (max-width: 460px) {
+        #score,
+        #time {
+          font-size: 2.1rem;
+        }
+      }
+      @media (max-height: 480px) {
+        .sheet {
+          gap: 0.6rem;
+          padding-block: calc(0.8rem + var(--t)) calc(0.8rem + var(--b));
+        }
+        #total {
+          font-size: 2.8rem;
+        }
+        h2 {
+          font-size: 1.7rem;
+        }
+        .sheet {
+          background: #0b1f2ca6;
+        }
+        .sheet.solid {
+          gap: 0.1rem;
+        }
+        .sheet.solid button {
+          margin-top: 0.5rem;
+        }
+        .sheet.solid label:not(.seg label) {
+          min-height: 44px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #pops div {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+
+    <div id="hud" hidden>
+      <div id="tally">
+        <div id="score">0</div>
+        <div id="break">
+          Break<i><span id="near"></span></i>
+        </div>
+      </div>
+      <div id="time">45</div>
+      <button id="pauseb" aria-label="Pause"></button>
+      <div id="pops"></div>
+      <div id="wipe" role="status" hidden><b>Wipe-out</b><span id="wipewhy"></span></div>
+      <div id="hint"></div>
+    </div>
+
+    <main id="menu" class="sheet">
+      <h1>Surf</h1>
+      <p>
+        One wave, 45 seconds. Stay on the face, ahead of the break, and score with turns and air.
+      </p>
+      <p id="best"></p>
+      <button id="start" class="main">Start</button>
+      <button data-set="menu">Settings</button>
+      <a class="link" href="../../index.html">All games</a>
+    </main>
+
+    <section id="pause" class="sheet solid" hidden>
+      <h2>Paused</h2>
+      <button id="resume" class="main">Resume</button>
+      <button id="restart">Restart this wave</button>
+      <button data-set="pause">Settings</button>
+      <button data-quit>Quit to menu</button>
+    </section>
+
+    <section id="done" class="sheet" hidden>
+      <div>
+        <h2 id="why"></h2>
+        <p id="how"></p>
+      </div>
+      <div>
+        <div id="total"></div>
+        <div id="rec"></div>
+      </div>
+      <dl>
+        <dt>Distance on the face</dt>
+        <dd id="d1"></dd>
+        <dt>Turns</dt>
+        <dd id="d2"></dd>
+        <dt>Air</dt>
+        <dd id="d3"></dd>
+      </dl>
+      <button id="again" class="main">Same wave again</button>
+      <div class="row">
+        <button id="fresh">New wave</button>
+        <button data-quit>Menu</button>
+      </div>
+    </section>
+
+    <section id="settings" class="sheet solid" hidden>
+      <h2>Settings</h2>
+      <div>
+        <label for="sens">Sensitivity <span id="sensv"></span></label>
+        <input id="sens" type="range" min="0.6" max="1.5" step="0.05" />
+      </div>
+      <label>Left-handed <input id="left" type="checkbox" /></label>
+      <label>Sound <input id="sound" type="checkbox" /></label>
+      <fieldset>
+        <legend>Quality</legend>
+        <div class="seg">
+          <label><input type="radio" name="q" value="auto" />Auto</label>
+          <label><input type="radio" name="q" value="low" />Low</label>
+          <label><input type="radio" name="q" value="high" />High</label>
+        </div>
+      </fieldset>
+      <button id="back" class="main">Done</button>
+    </section>
+
+    <section id="fail" class="sheet solid" hidden>
+      <h2>This browser can't draw the wave</h2>
+      <p>
+        The game needs WebGL 2. Update your browser, or turn on hardware acceleration in its
+        settings.
+      </p>
+      <a class="link" href="../../index.html">All games</a>
+    </section>
+
+    <script src="js/wave.js"></script>
+    <script src="js/sim.js"></script>
+    <script src="js/models.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>
