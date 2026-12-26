@@ -44,7 +44,7 @@ human.data.materials.append(m)
 for p in human.data.polygons:
     p.use_smooth = True
 
-dressmod.dress(rig, PARTS)
+dressmod.dress(rig, PARTS, human=human)
 bpy.context.view_layer.update()
 
 S.world = S.world or bpy.data.worlds.new("w")
