@@ -212,7 +212,7 @@ function setupGrid() {
   const rnd = mulberry32(99 + S.truck);
   player = cars[S.truck];
   cars.forEach(c => { c.isPlayer = c === player; c.model.cockpit.visible = false; });
-  if (cubeRT) for (const c of cars) for (const m of [c.model.paintMat, c.model.glassMat]) {
+  if (cubeRT && !W.skipLiveCube) for (const c of cars) for (const m of [c.model.paintMat, c.model.glassMat]) {
     const want = c === player ? cubeRT.texture : null;
     if (m.envMap !== want) { m.envMap = want; m.needsUpdate = true; }
   }
@@ -542,8 +542,8 @@ function setupCSM(m) {
   csm.setupMaterial(m);
   const csmCb = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => { csmCb(sh, r); if (own) own.call(m, sh, r); };
-  const key = (own ? own.toString() : 'plain') + '|csm';
-  m.customProgramCacheKey = () => key;
+  const k0 = m.customProgramCacheKey.bind(m);   // keep keys that technique modules extended
+  m.customProgramCacheKey = () => k0() + '|' + (own ? own.toString() : 'plain') + '|csm';
 }
 function update(dt, now) {
   G.t += dt; shared.uTime.value = G.t;
@@ -568,7 +568,7 @@ function update(dt, now) {
   techCall('frame', dt);
   frameNo++;
   if (ripples && !tier.reduced) ripples.step(player.pos.x, player.pos.z, cars.map(c => ({ x: c.pos.x + Math.sin(c.yaw) * 1.6, z: c.pos.z + Math.cos(c.yaw) * 1.6, speed: c.speed, depth: c.depth })));
-  if (cubeCam && !tier.reduced && frameNo % 6 === 0) {
+  if (cubeCam && !tier.reduced && !W.skipLiveCube && frameNo % 6 === 0) {
     player.model.root.visible = false;
     cubeCam.position.set(player.pos.x, player.pos.y + 1.2, player.pos.z);
     cubeCam.update(renderer, scene); cubeRT.texture.needsPMREMUpdate = true;

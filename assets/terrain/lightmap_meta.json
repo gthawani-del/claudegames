@@ -1,0 +1,24 @@
+{
+ "res": 1024,
+ "size_m": 1500,
+ "texel_m": 1.46484375,
+ "channels": {
+  "r": "sky visibility",
+  "g": "sun shadow midday",
+  "b": "sun shadow golden"
+ },
+ "sun": {
+  "midday": [
+   42.0,
+   215.0
+  ],
+  "golden": [
+   11.0,
+   245.0
+  ]
+ },
+ "erosion": true,
+ "source": "tools/bake/lightmap/bake_lightmap.py from game hf.H dump",
+ "ao_mean": 0.976485648759661,
+ "seconds": 31.6
+}

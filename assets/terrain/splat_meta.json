@@ -1,0 +1,12 @@
+{
+ "res": 1024,
+ "texel_m": 1.46484375,
+ "slope_max_deg": 48.03011092134576,
+ "slope_p99_deg": 34.26653155686824,
+ "steep_frac_over_25deg": 0.06669044494628906,
+ "track_frac": 0.029204368591308594,
+ "damp_frac": 0.30831050872802734,
+ "erosion": true,
+ "source": "tools/bake/splatmap/bake_splatmap.py from game hf.H dump",
+ "seconds": 5.0
+}
