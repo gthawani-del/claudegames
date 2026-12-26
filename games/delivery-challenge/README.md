@@ -36,15 +36,16 @@ Files: `js/race.js` (routes, rules, rivals, galis), `js/game.js` (lobby, HUD, in
 
 Not in yet: pedestrians crossing, signals, Vimal Ki Pichkari, Nimbu Mirchi, Papa Ki Pari.
 
-Measured during real races, SwiftShader on 4 cores, all 14 techniques on, governor on:
+Measured during whole races, SwiftShader on 4 cores, all 14 techniques on, governor on:
 
-| Window | Palette | Average | Worst second | p95 frame |
-| --- | --- | --- | --- | --- |
-| 390×844 | Day | 32.5 fps (51.7 s) | 27.1 | 50 ms |
-| 390×844 | Night | 34.0 fps (52.0 s) | 25.0 | 33 ms |
-| 1280×720 | Day | 28.7 fps (57.5 s) | 15.7 | 50 ms |
+| Map | Window | Palette | Average | Worst second | p95 frame |
+| --- | --- | --- | --- | --- | --- |
+| Andheri | 390×844 | Night | 34.2 fps | 31.0 | 33 ms |
+| Girgaon | 390×844 | Night | 34.7 fps | 31.5 | 33 ms |
+| Sea Link | 390×844 | Day | 32.2 fps | 23.2 | 50 ms |
+| Andheri | 1280×720 | Day | 32.3 fps | 23.6 | 34 ms |
 
-About 130k triangles and 330 draw calls a frame at most. Not measured on a mid-range Android phone.
+About 130k triangles and 340 draw calls a frame at most. The first 3 s of each race are left out while the governor settles. Not measured on a real phone.
 
 # 100 m testbed
 

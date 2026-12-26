@@ -220,7 +220,7 @@
     race.chat = (text) => (flashUp('#chat', 3600).querySelector('span').textContent = text);
     race.flash = () => flashUp('#flash', 350);
     race.warp = (dx) => {
-      cx += dx * 0.8; // the camera jumps with the scooter
+      cx += dx * (view.camera.aspect < 1 ? 0.92 : 0.8); // the camera jumps with the scooter
       flashUp('#wipe', 620);
     };
     race.done = (r) => {
@@ -356,7 +356,7 @@
         at.set(race.x + race.vx * 0.12, tall ? -0.4 : 0.6, race.z - 9);
         c.fov = tall ? 74 : 62;
       } else {
-        cx += (race.x * 0.8 - cx) * (1 - Math.exp(-dt * 7));
+        cx += (race.x * (tall ? 0.92 : 0.8) - cx) * (1 - Math.exp(-dt * 7));
         eye.set(cx, (tall ? 2.9 : 2.55) + race.bounce * 0.3, race.z + (tall ? 5.7 : 5.4) + fast * 0.9);
         at.set(cx * 0.92, tall ? 0.75 : 1.05, race.z - 9);
         // the lobby and the finish look at the scooter from the rear quarter
