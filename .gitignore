@@ -3,4 +3,7 @@ characters/*/out/frames/
 characters/*/out/frames_comeback/
 characters/*/out/*.blend*
 characters/engine/__pycache__/
+characters/boxer/__pycache__/
+characters/boxer/out/dress_check.png
+characters/boxer/out/dress_check.blend
 
