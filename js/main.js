@@ -90,6 +90,7 @@ const techCall = (fn, ...a) => { for (const m of TECH) if (m[fn]) { try { m[fn](
 async function build() {
   TECH = selectTech(tier.high); W.tech = TECH.map(m => m.id); W.profile = PROFILE;
   if (PROFILE && !PROFILE.shadows) renderer.shadowMap.enabled = false;
+  if (PROFILE && PROFILE.hudBlur === false) document.body.classList.add('noblur');
   techCall('early');
   await Promise.race([Promise.all([document.fonts.load('900 40px "Archivo Black"'), document.fonts.load('700 40px "Noto Naskh Arabic"', 'سفينة')]), new Promise(r => setTimeout(r, 2500))]).catch(() => { });
   await tick(8, 'Laying out the course…');
@@ -533,11 +534,13 @@ function loop(now) {
   if (!G.paused) update(dt, now); else audio.idle();
   draw();
 }
+const DIAG_NORENDER = /[?&]norender=1/.test(location.search);
 function draw() {
   const v = W.sunDir.clone().transformDirection(camera.matrixWorldInverse);
   fx.uniforms.uSunV.value.copy(v); fx.uniforms.uNear.value = camera.near; fx.uniforms.uFar.value = camera.far;
   if (post.dustRT) fx.uniforms.uRes.value.set(post.dustRT.width, post.dustRT.height);
   const full = tier.high && !tier.reduced;
+  if (DIAG_NORENDER) { renderer.setRenderTarget(null); renderer.clear(); return; }   // diagnostic: frame cost without the scene (?norender=1)
   if (PROFILE && !PROFILE.post) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
   post.render({ time: G.t, haze: W.haze, god: full ? W.god : 0, mb: full && G.mode !== 'menu' ? 0.65 : 0, sunDir: W.sunDir, sunCol: sun.color });
 }

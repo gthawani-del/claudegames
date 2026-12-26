@@ -76,7 +76,68 @@ export default register({
       m.userData.liteTerrain = true;
       return m;
     };
-    const mNear = make(false), mFar = make(true);
+    const makeV = (far) => {
+      // vertex-lit variant: colour, sun and sky light per vertex; only the wind ripples (ALU, no texture) per pixel
+      const u = { ...U, uFar: { value: far ? 1 : 0 } };
+      const m = new THREE.ShaderMaterial({
+        uniforms: u, fog: true, lights: false,
+        vertexShader: SWASH_GLSL + `
+          #include <common>
+          #include <fog_pars_vertex>
+          uniform sampler2D uSand; uniform float uTime, uSunI, uEnv, uFar;
+          uniform vec3 uSunDir, uSunCol, uZenith, uHorizon, uGroundCol;
+          attribute float aShade; attribute float aTrack; attribute float aCurv;
+          varying vec3 vAlb; varying vec3 vSun; varying vec3 vAmb; varying float vNdl; varying float vWdS; varying float vRipK; varying float vWarp; varying vec2 vXZ;
+          void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vec3 n = normalize(mat3(modelMatrix) * normal);
+            vec2 tp = wp.xz; vXZ = tp;
+            float mm = texture2D(uSand, tp*0.0045).a;
+            vec3 sand = mix(vec3(0.61,0.38,0.155), vec3(0.78,0.54,0.28), smoothstep(0.1, 0.9, mm));
+            sand = mix(sand, sand*vec3(1.05,0.86,0.66), smoothstep(0.12, 0.45, 1.0 - n.y)*0.55);
+            float crest = clamp(-aCurv, 0.0, 1.0), hollow = clamp(aCurv, 0.0, 1.0);
+            sand = mix(sand, vec3(0.84,0.64,0.38), crest*0.45);
+            sand *= mix(vec3(1.0), vec3(0.97,0.84,0.7), hollow*0.6);
+            if (uFar < 0.5) {
+              float lvl = swashLevel(wp.x, uTime);
+              sand = mix(sand, vec3(0.37,0.255,0.14), smoothstep(0.95, 0.18, wp.y)*0.55);
+              sand = mix(sand, vec3(0.21,0.145,0.085), smoothstep(lvl + 0.2, lvl + 0.02, wp.y)*0.65);
+              sand = mix(sand, sand*vec3(0.86,0.82,0.78), aTrack*0.55);
+            }
+            vAlb = sand;
+            float sh = 1.0 - aShade*0.82;
+            vSun = uSunCol * uSunI * RECIPROCAL_PI * sh;
+            vNdl = dot(n, uSunDir);
+            vWdS = dot(vec3(0.94, 0.0, 0.34), uSunDir);
+            vAmb = mix(uGroundCol, mix(uHorizon, uZenith, 0.35), n.y*0.5 + 0.5) * uEnv * (1.0 - hollow*0.5);
+            float dist = length(wp.xyz - cameraPosition);
+            vRipK = (1.0 - aTrack*0.8) * smoothstep(0.3, 1.0, wp.y) * (1.0 - smoothstep(110.0, 420.0, dist)) * (1.0 - uFar);
+            vWarp = texture2D(uSand, tp*0.011).a*7.0;
+            vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+            #include <fog_vertex>
+          }`,
+        fragmentShader: `
+          #include <common>
+          #include <fog_pars_fragment>
+          varying vec3 vAlb; varying vec3 vSun; varying vec3 vAmb; varying float vNdl; varying float vWdS; varying float vRipK; varying float vWarp; varying vec2 vXZ;
+          void main(){
+            float ndl = vNdl, alb = 1.0;
+            if (vRipK > 0.01) {
+              float rPh = dot(vXZ, vec2(0.94, 0.34))*2.3 + vWarp;
+              float rS = sin(rPh) + 0.35*sin(2.0*rPh), rG = cos(rPh) + 0.7*cos(2.0*rPh);
+              alb = mix(1.0, 0.93 + 0.07*rS, vRipK);
+              ndl += -rG*0.17*vRipK*vWdS;
+            }
+            vec3 col = vAlb * alb * (vSun * max(ndl, 0.0) + vAmb);
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            #include <fog_fragment>
+          }`,
+      });
+      m.userData.liteTerrain = true;
+      return m;
+    };
+    const V = !!ctx.W.profile?.liteVertex;
+    const mNear = V ? makeV(false) : make(false), mFar = V ? makeV(true) : make(true);
     if (!ctx.W.profile?.liteOuterOnly) { terrain.material = mNear; terrain.receiveShadow = false; }   // CPU Balanced keeps the full shader up close
     outer.material = mFar; outer.receiveShadow = false;
     this._mats = [mNear, mFar];

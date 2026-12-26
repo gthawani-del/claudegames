@@ -52,6 +52,9 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 /* hud */
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none;font-variant-numeric:tabular-nums}
 .box{position:absolute;background:var(--panel);border-radius:12px;padding:8px 14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+/* CPU profiles: frosted-glass blur over the 3D view forces a software readback every frame */
+.noblur .box,.noblur #touch .tb{backdrop-filter:none;-webkit-backdrop-filter:none}
+.noblur .box{background:rgba(18,14,12,.72)}
 #posBox{left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;gap:18px;align-items:flex-end}
 #pos{font:900 44px/1 "Archivo Black",sans-serif}#pos sup{font-size:18px;vertical-align:top;margin-left:2px}#pos small{font-size:18px;opacity:.6}
 .lbl{font-size:11px;letter-spacing:.04em;color:#d9cbb4;font-weight:700}

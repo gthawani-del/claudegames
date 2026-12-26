@@ -31,3 +31,7 @@ import './terrain_chunks.js';
 import './lod.js';
 import './distance_cull.js';
 import './dynamic_res.js';
+import './truck_batch.js';
+import './lite_trucks.js';
+import './lite_sky.js';
+import './diag.js';
