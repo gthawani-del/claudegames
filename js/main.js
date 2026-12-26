@@ -11,6 +11,8 @@
    Device target: desktop browser at High, mid-range Android at Phone quality. */
 import * as THREE from 'three';
 import { loadTruckGLBs } from './truckglb.js';
+import { selectTech, postExt } from './tech/index.js';
+import './tech/all.js';
 import {
   buildTrack, buildHeightfield, makeGround, setErosion, makeTerrainMaterial, buildTerrainMesh, buildOuterTerrain, bakeShadow, naturalHeight,
   makeSky, makeSea, makeSkyUniforms, SUN_PRESETS, sunVector, buildProps, mulberry32, SKY_GLSL,
@@ -78,8 +80,14 @@ let fx, treads, audio, input;
 const cars = [];
 let player = null;
 const W = {};
+// Phase 3 techniques (js/tech/): chosen once per page load, see js/features.js for the switches
+let TECH = [];
+const TX = { THREE, renderer, scene, camera, shared, W, store, cars, get tier() { return tier; }, get player() { return player; }, get G() { return G; }, resize: () => resize(), setupCSM: (m) => setupCSM(m) };
+const techCall = (fn, ...a) => { for (const m of TECH) if (m[fn]) { try { m[fn](TX, ...a); } catch (e) { console.error('[tech ' + m.id + '] ' + fn, e); } } };
 
 async function build() {
+  TECH = selectTech(tier.high); W.tech = TECH.map(m => m.id);
+  techCall('early');
   await Promise.race([Promise.all([document.fonts.load('900 40px "Archivo Black"'), document.fonts.load('700 40px "Noto Naskh Arabic"', 'سفينة')]), new Promise(r => setTimeout(r, 2500))]).catch(() => { });
   await tick(8, 'Laying out the course…');
   track = buildTrack();
@@ -97,7 +105,7 @@ async function build() {
   hf.C = new Float32Array(hf.V * hf.V); bakeCurvature(hf, hf.V, hf.C);
   const tex = { sand: makeSandTexture(256), water: makeWaterTexture(256), height: makeHeightTexture(hf, hf.V) };
   W.swash = swashLevel;
-  post = new Post(renderer, scene, camera, tier.high);
+  post = new Post(renderer, scene, camera, tier.high, postExt(TECH)); TX.post = post; TX.tex = tex; TX.hf = hf; TX.track = track; TX.ground = ground;
   if (tier.high) ripples = new Ripples(renderer);
   terrainMat = makeTerrainMaterial(shared, tex, { pom: tier.high });
   terrain = buildTerrainMesh(hf, track, terrainMat, tier.high ? 1 : 2); scene.add(terrain);
@@ -145,6 +153,8 @@ async function build() {
     for (const c of cars) c.model.root.traverse(o => o.layers.enable(4));
     cubeCam.children.forEach(cam => cam.layers.set(4));
   }
+  Object.assign(TX, { terrain, terrainMat, outer, sea, sky, skyU, csm, colliders, fx, sun });
+  techCall('init');
   // every lit material joins the cascaded shadows
   const seen = new Set();
   scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m.isMeshStandardMaterial && !seen.has(m)) { seen.add(m); setupCSM(m); } });
@@ -555,6 +565,7 @@ function update(dt, now) {
   for (const c of cars) c.model.driver.visible = !(c === player && G.cam === 3 && G.mode !== 'menu');
   if (Math.abs(camera.fov - lastFov) > 0.4) { lastFov = camera.fov; csm.updateFrustums(); }
   csm.update();
+  techCall('frame', dt);
   frameNo++;
   if (ripples && !tier.reduced) ripples.step(player.pos.x, player.pos.z, cars.map(c => ({ x: c.pos.x + Math.sin(c.yaw) * 1.6, z: c.pos.z + Math.cos(c.yaw) * 1.6, speed: c.speed, depth: c.depth })));
   if (cubeCam && !tier.reduced && frameNo % 6 === 0) {
@@ -573,6 +584,6 @@ function update(dt, now) {
   if (G.t > msgUntil) $('msg').style.opacity = 0, $('sub').textContent = '';
 }
 
-window.__game = { G, cars, renderer, scene, get post() { return post; }, sim(sec, h = 1 / 60) { for (let t = 0; t < sec; t += h) update(h, performance.now()); }, get player() { return player; }, startRace, S, camera, get track() { return track; }, get ground() { return ground; } };
+window.__game = { G, cars, renderer, scene, get post() { return post; }, sim(sec, h = 1 / 60) { for (let t = 0; t < sec; t += h) update(h, performance.now()); }, get player() { return player; }, startRace, S, camera, get track() { return track; }, get ground() { return ground; }, W, TX, get tech() { return TECH.map(m => m.id); } };
 build().catch(e => { console.error(e); loadTxt.textContent = 'Could not start: ' + e.message; });
 void WHEEL_R; void TERRAIN;

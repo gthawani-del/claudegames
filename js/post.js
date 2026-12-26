@@ -6,7 +6,8 @@ import * as THREE from 'three';
 export const LAYER_CARS = 2, LAYER_DUST = 3;
 
 export class Post {
-  constructor(renderer, scene, camera, high) {
+  constructor(renderer, scene, camera, high, px = {}) {
+    this.px = px; this.pre = px.pre || [];
     this.renderer = renderer; this.scene = scene; this.camera = camera; this.high = high;
     const ext = renderer.extensions;
     const half = ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float');
@@ -31,6 +32,7 @@ export class Post {
       uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uNear: { value: 0.1 }, uFar: { value: 4500 },
       uHaze: { value: 1 }, uGod: { value: 0 }, uMB: { value: 0 }, uSunUV: { value: new THREE.Vector2() }, uSunVis: { value: 0 },
       uSunCol: { value: new THREE.Color() }, uPrevVP: { value: new THREE.Matrix4() }, uInvVP: { value: new THREE.Matrix4() },
+      ...(px.uniforms || {}),
     };
     this.quadMat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false,
@@ -41,11 +43,13 @@ export class Post {
         uniform vec2 uRes; uniform float uTime, uNear, uFar, uHaze, uGod, uMB, uSunVis; uniform vec2 uSunUV; uniform vec3 uSunCol;
         uniform mat4 uPrevVP, uInvVP;
         varying vec2 vUv;
+        ${px.decl || ''}
         float linZ(float d){ float z = d*2.0 - 1.0; return 2.0*uNear*uFar / (uFar + uNear - z*(uFar - uNear)); }
         void main(){
           vec2 uv = vUv;
           float d = texture2D(tDepth, uv).r;
           float z = linZ(d);
+          ${px.uv || ''}
           // heat haze: shimmer over distant sand and along the horizon
           float far = smoothstep(45.0, 420.0, z) * (d < 0.99999 ? 1.0 : 0.35);
           vec2 hz = vec2(sin(uv.y*260.0 + uTime*8.0) + 0.6*sin(uv.y*113.0 - uTime*5.3 + uv.x*40.0),
@@ -79,6 +83,7 @@ export class Post {
             col += uSunCol * g * fall * uGod * uSunVis * 0.32;
           }
         #endif
+          ${px.color || ''}
           float vig = smoothstep(1.25, 0.45, length(uv - 0.5));
           col *= mix(0.86, 1.0, vig);
           gl_FragColor = vec4(col, 1.0);
@@ -143,6 +148,7 @@ export class Post {
       scene.background = bg; renderer.setClearColor(0x000000, 1);
       for (const o of this.carMeshes) { o.userData.prevMVP.multiplyMatrices(this.vp, o.matrixWorld); o.userData.hasPrev = true; }
     }
+    for (const f of this.pre) f(this, opts);
     renderer.setRenderTarget(null); renderer.render(this.quadScene, this.quadCam);
     this.prevVP.copy(this.vp);
   }
