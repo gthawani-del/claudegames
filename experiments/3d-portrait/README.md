@@ -26,6 +26,11 @@ mesh, and no landmark-fitting is used.
 Face-only check built and sent for approval (`tools/build.py` → `renders/face_check.png`).
 Viewer and final commit of the reference photo are pending that approval.
 
+`tools/build_rig.py` is a set-aside alternative: it adapts a separately supplied Blender asset
+pack's rigged head (real eye/teeth/tongue meshes) instead of the hand-added primitives above.
+Not used because that asset comes with its own fixed long hairstyle baked into the mesh, which
+there's no clean way to remove without the pack's own region data. Kept for reference only.
+
 ## Third-party code
 
 - `lib/three.min.js`, `lib/GLTFLoader.js` — three.js r128 (`three@0.128.0` from npm), MIT license,

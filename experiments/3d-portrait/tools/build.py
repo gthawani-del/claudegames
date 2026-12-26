@@ -77,11 +77,20 @@ def bust(k, src):
     behind = P[:, 1] < hd[1] - 0.05  # well behind the eye line: ears, temples, back and sides of the skull
     scalp = (P[:, 2] > top - 0.07) | (behind & (P[:, 2] > top - 0.19))  # a modest hairline in front, down past the ears behind it
     jaw = (P[:, 2] < hd[2] - 0.02) & (P[:, 2] > hd[2] - 0.135) & (P[:, 1] > hd[1] + 0.02) & (np.abs(P[:, 0]) < 0.11)
+    # brows: painted onto the skull surface itself (flush with the brow ridge by construction), not a floating shape.
+    # a narrow band just above each eye, inside the eye-to-eye width, frontal.
+    brow = (
+        (P[:, 2] > hd[2] + 0.012) & (P[:, 2] < hd[2] + 0.034) & (P[:, 1] > hd[1] - 0.02)
+        & (np.abs(np.abs(P[:, 0]) - abs(eL[0])) < 0.020)
+    )
     rnd = np.random.default_rng(1)
     stipple = 0.75 + 0.25 * rnd.random(len(P))  # uneven, so stubble doesn't read as a flat painted patch
     mottle = 0.88 + 0.24 * rnd.random(len(P))  # a little per-vertex variation, so skin doesn't read as flat plastic
     skin_tone = np.array(SKIN) * mottle[:, None]
-    col = np.where(scalp[:, None], HAIR, np.where(jaw[:, None], skin_tone * (0.6 + 0.3 * stipple[:, None]), skin_tone))
+    col = np.where(
+        scalp[:, None], HAIR,
+        np.where(brow[:, None], BROW, np.where(jaw[:, None], skin_tone * (0.6 + 0.3 * stipple[:, None]), skin_tone)),
+    )
     used = sorted({i for f in out_f for i in f})
     col = col[used]
     V, F, U = compact([tuple(p) for p in P], out_f, [[uv[i] for i in q] for q in out_fu])
@@ -91,8 +100,6 @@ def bust(k, src):
         out = np.array([0, 1, 0.02])
         k.ell('cloth', tuple(e), (0.0115, 0.012, 0.0115), 10, 8, 2.2, col=(0.92, 0.9, 0.86))
         k.ell('cloth', tuple(e + out * 0.0095), (0.0062, 0.0062, 0.003), 10, 6, 2, col=IRIS)
-        # a brow: a short dark ellipsoid strip above the eye, out past the brow ridge
-        k.ell('cloth', tuple(e + np.array([0, 0.011, 0.016])), (0.021, 0.0065, 0.0045), 16, 8, 2.4, col=BROW)
     return h
 
 
