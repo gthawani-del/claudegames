@@ -191,13 +191,16 @@ S.cycles.samples, S.cycles.seed = a.samples, 7
 S.cycles.use_animated_seed = False
 S.cycles.use_denoising = False
 r.resolution_x, r.resolution_y, r.resolution_percentage = RESX, RESY, 100
-r.use_motion_blur = not a.draft
+r.use_motion_blur = False  # costs far more than it's worth on CPU-only Cycles for a grey test
 r.image_settings.file_format = "PNG"
 
 step = 6 if a.draft else 1
 for i in range(0, j.n, step):
+    path = os.path.join(FR, "f%04d.png" % i)
+    if os.path.exists(path):
+        continue  # resume: skip frames already rendered by an earlier, interrupted run
     S.frame_set(1 + i)
-    r.filepath = os.path.join(FR, "f%04d.png" % i)
+    r.filepath = path
     bpy.ops.render.render(write_still=True)
     if i % 30 == 0:
         print("rendered frame", i, "/", j.n)
