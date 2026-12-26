@@ -227,7 +227,7 @@ class Kit:
                     if name != 'proxy':
                         P = np.concatenate([done[q][0] for q in pts])
                         ao = np.concatenate([done[q][1] for q in pts])[cKDTree(P).query(np.array(p.v))[1]]
-                elif m not in ('emit',):
+                elif m not in ('emit', 'lamp', 'sea'):
                     for i, (q, n) in enumerate(zip(p.v, nr)):
                         a = np.cross(n, (1, 0, 0) if abs(n[0]) < .8 else (0, 1, 0))
                         a /= np.linalg.norm(a)

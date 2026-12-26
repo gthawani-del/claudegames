@@ -5,7 +5,7 @@ const { chromium } = require('playwright'),
   const [fonts, out, page = 'signs.html'] = process.argv.slice(2);
   const u = (n) => 'data:font/woff2;base64,' + fs.readFileSync(`${fonts}/anek-devanagari-${n}-700-normal.woff2`).toString('base64');
   const b = await chromium.launch(),
-    p = await b.newPage({ viewport: page === 'signs.html' ? { width: 1024, height: 1024 } : { width: 1152, height: 1152 } });
+    p = await b.newPage({ viewport: page === 'signs.html' ? { width: 1024, height: 1024 } : { width: 1152, height: 1536 } });
   await p.setContent(
     fs
       .readFileSync(__dirname + '/' + page, 'utf8')

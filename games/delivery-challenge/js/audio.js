@@ -134,6 +134,13 @@
         done: () => run(['C5', 'E5', 'G5', 'C6', 'G5', 'C6'], 0.1, 0.4, 0.22),
         horn: () => (this.tone(415, 0, 0.16, 0.07, 'square'), this.tone(523, 0, 0.16, 0.06, 'square'), this.tone(415, 0.2, 0.2, 0.07, 'square')),
         'horn-bus': () => (this.tone(196, 0, 0.45, 0.11, 'sawtooth'), this.tone(247, 0, 0.45, 0.09, 'sawtooth')),
+        snatch: () => run(['G4', 'D4', 'G3'], 0.08, 0.26, 0.24),
+        drop: () => (this.tone(150, 0, 0.18, 0.4, 'sine', 70), this.tone(130, 0.2, 0.14, 0.25, 'sine', 65)),
+        cloth: () => this.hiss(500, 0.4, 0.6, 'bandpass', 2400),
+        flash: () => (this.hiss(6000, 0.07, 0.4, 'highpass'), this.tone(1800, 0.03, 0.05, 0.08, 'square')),
+        ping: () => (this.tone(1568, 0, 0.14, 0.14), this.tone(1568, 0.16, 0.18, 0.12)),
+        warn: () => (this.tone(880, 0, 0.1, 0.2, 'square'), this.tone(880, 0.16, 0.1, 0.2, 'square')),
+        lose: () => run(['E4', 'D#4', 'D4', 'C#4'], 0.2, 0.4, 0.2),
         tap: () => this.tone(660, 0, 0.06, 0.08),
       })[name]();
     }

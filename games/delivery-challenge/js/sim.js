@@ -176,7 +176,7 @@
       const cold = this.view.pal.night;
       this.source('hero', 7, dt, () => this.puff(this.x + 0.2, 0.3, this.z + 0.98, 0.15, 0.25, -this.speed * 0.55, 0.05, 0.5, 0.17, 0.8, 0.9));
       this.view.traffic.forEach((v, i) => {
-        if (v.type === 'taxi' || v.z > this.z + 8 || v.z < this.z - 55) return;
+        if (v.off || v.type === 'taxi' || v.z > this.z + 8 || v.z < this.z - 55) return;
         const big = v.type === 'bus';
         this.source('t' + i, big ? 7 : 5, dt, () =>
           this.puff(
@@ -200,6 +200,7 @@
         [-8.95, 1.35, -48 - 0.35],
       ].forEach(([x, y, z0], i) => {
         for (const k of [0, -1]) {
+          if (this.view.slots[k] !== 'street') continue;
           const z = z0 + k * 100;
           if (z > this.z + 6 || z < this.z - 45) continue;
           this.source('c' + i + k, cold ? 9 : 6, dt, () =>

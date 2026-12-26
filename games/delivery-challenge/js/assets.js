@@ -92,8 +92,8 @@
     return finish(t, n, n, { clamp: true });
   }
 
-  function model(key) {
-    const s = atob(PACK[key]);
+  function model(b64) {
+    const s = atob(b64);
     const b = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
     return new Promise((ok, fail) =>
@@ -140,6 +140,7 @@
     'solid',
     'atlas',
     'bark',
+    'sea',
     'emit',
     'lamp',
     'leaf',
@@ -164,12 +165,36 @@
     tx('riderN', 'rider_n');
     tx('sky_golden', 'sky_golden', { flat: true });
     tx('sky_monsoon', 'sky_monsoon', { flat: true });
-    for (const n of ['hero', 'punchL', 'punchR', 'race', 'auto', 'taxi', 'bus', 'street']) jobs.push(model(n + '.glb').then((m) => (M[n] = m)));
+    for (const n of ['hero', 'punchL', 'punchR', 'race', 'gali', 'auto', 'taxi', 'bus', 'street']) jobs.push(model(PACK[n + '.glb']).then((m) => (M[n] = m)));
     await Promise.all(jobs);
     T.puff = puff();
     T.flatN = finish(new THREE.DataTexture(new Uint8Array([128, 128, 150, 255]), 1, 1, THREE.RGBAFormat), 1, 1, { flat: true });
     const signs = self.DC_PACK.signs;
     self.DC_PACK = null; // the base64 strings are no longer needed
-    return { T, M, mean, bytes, signs };
+    return { T, M, mean, bytes, signs: { street: signs } };
   };
+
+  /* one more 100 m block, from its own script file, so that the first picture does not wait for it */
+  const areas = {};
+  DC.loadArea = (assets, name) =>
+    (areas[name] =
+      areas[name] ||
+      (assets.M[name]
+        ? Promise.resolve()
+        : new Promise((ok, fail) => {
+            const s = document.createElement('script');
+            s.src = 'assets/area-' + name + '.js';
+            s.onload = ok;
+            s.onerror = () => fail(new Error('Could not load the area ' + name));
+            document.head.append(s);
+          }).then(async () => {
+            const a = self.DC_AREA[name];
+            delete self.DC_AREA[name];
+            assets.M[name] = await model(a.glb);
+            assets.signs[name] = a.signs;
+          })
+      ).catch((e) => {
+        delete areas[name]; // the next try asks again
+        throw e;
+      }));
 })();

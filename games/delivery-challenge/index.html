@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <title>Delivery Challenge</title>
-    <meta name="description" content="Grab the parcel, dodge Mumbai traffic and knock three rival riders off your tail. A 3D scooter race in your browser." />
+    <meta
+      name="description"
+      content="One parcel, four riders. Steal it, cut through the galis and reach the customer first. A 3D scooter race across Mumbai in your browser."
+    />
     <meta property="og:title" content="Delivery Challenge" />
     <meta property="og:description" content="One Parcel. Mad Riders. Full Chaos." />
     <meta property="og:image" content="cover.jpg" />
@@ -27,23 +30,31 @@
         <fieldset id="brands">
           <legend>Ride for</legend>
         </fieldset>
+        <div id="maps" role="radiogroup" aria-label="Map"></div>
         <div class="switches">
           <button type="button" id="night" role="switch"><span>Time</span><b></b></button>
           <button type="button" id="sound" role="switch"><span>Sound</span><b></b></button>
           <button type="button" id="raw" role="switch"><span>Unfiltered</span><b></b></button>
         </div>
         <button id="start">Start race</button>
-        <p class="route">Andheri West to Carter Road, 3 km <span id="best"></span></p>
+        <p class="route"><span id="r-name"></span>, 3 km <span id="best"></span></p>
       </form>
     </section>
 
     <section id="hud" aria-label="Race">
       <canvas id="map" width="192" height="192" aria-hidden="true"></canvas>
       <div id="goal"><span id="g-what"></span><b id="g-dist"></b></div>
-      <div id="speed"><b id="g-speed"></b><span>km/h</span></div>
+      <div id="speed"><b id="g-speed"></b><span>km/h</span> <b id="g-pos"></b></div>
       <button id="pause" aria-label="Pause">
         <svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" /></svg>
       </button>
+      <div class="edge" id="e-left" hidden><b>Punch!</b></div>
+      <div class="edge" id="e-right" hidden><b>Punch!</b></div>
+      <p id="fork" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3.5 6 12l10 8.5z" /></svg>
+        <span></span>
+      </p>
+      <p id="chat" hidden><b>Customer</b> <span></span></p>
       <p id="toast" role="status"></p>
       <div id="charge" hidden><i></i><span>Release to throw</span></div>
       <div class="pad left">
@@ -119,7 +130,7 @@
     </section>
 
     <section id="result" class="sheet" aria-label="Result" hidden>
-      <h2>Delivered!</h2>
+      <h2 id="r-title"></h2>
       <p id="r-line"></p>
       <dl>
         <div>
@@ -127,18 +138,24 @@
           <dd id="r-time"></dd>
         </div>
         <div>
+          <dt>Customer rating</dt>
+          <dd id="r-stars"></dd>
+        </div>
+        <div>
+          <dt>Parcel stolen back</dt>
+          <dd id="r-steals"></dd>
+        </div>
+        <div>
           <dt>Knockdowns</dt>
           <dd id="r-ko"></dd>
         </div>
-        <div>
-          <dt>Chai boosts</dt>
-          <dd id="r-chai"></dd>
-        </div>
       </dl>
       <button id="again" class="go">Ride again</button>
-      <button id="change">Change rider</button>
+      <button id="change">Change map or rider</button>
     </section>
 
+    <div id="wipe" hidden><i></i><i></i></div>
+    <div id="flash" hidden></div>
     <p id="load" role="status">Getting your scooter out…</p>
     <p id="msg" role="alert" hidden></p>
     <noscript>This game needs JavaScript.</noscript>

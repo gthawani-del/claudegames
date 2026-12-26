@@ -5,7 +5,7 @@ self.GAMES = [
     path: 'games/delivery-challenge/',
     cover: 'games/delivery-challenge/cover.jpg',
     alt: 'Two delivery riders side by side on a sunny Mumbai street, with a bus, autos and a parcel pickup banner ahead',
-    about: 'Grab the parcel, dodge the traffic and knock out rival riders with punches, chappals and rockets.',
+    about: 'One parcel, four riders, three Mumbai maps. Steal it, cut through the galis and reach the door first.',
     plays: 'Touch or keyboard',
   },
   {

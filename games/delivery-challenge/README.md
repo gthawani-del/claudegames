@@ -4,24 +4,37 @@
 
 ## The game
 
-Rules and numbers come from the prototype (`DC.RULES` in `js/race.js`): 42 m/s, 62 with chai, punch reach 4.5 m, spin 0.75 s.
-Keys: A/D or arrows steer, S brake, P punch, Space hold and release to throw, C camera, Esc pause. Touch has a button for each except the camera.
-URL: `?seed=5` (same traffic every time), `q=cpu|phone|high`, `scale=0.5`.
+There is one parcel. The first of four riders to the pickup (1,120 m) takes it; whoever carries it through the door (3,020 m) wins. Rivals race for real and can win.
 
-Differences from the prototype, all deliberate:
+- **Steal:** a punch within 4.5 m takes the parcel from a rival. A throw knocks it onto the road; the next rider over it has it. A crash while carrying it throws it ahead.
+- **Be robbed:** a rival alongside gives 0.8 s of warning (red edge, two beeps). Punch it or get out of reach. A missed punch costs 0.7 s.
+- **Galis:** archways on the left lead into lanes 5.4 m wide that cut 200 to 300 m off the road, with cows, handcarts, drums and cricket. Rivals use them too.
+- **At the door without the parcel** you wait, and can still ambush the thief.
+- **Sea Link:** crosswinds, and a challan for boosting past a camera.
+- The customer writes to you and rates the delivery.
+
+Maps (`DC.ROUTES` in `js/race.js`): Andheri West to Carter Road, Girgaon to Marine Drive, Bandra to Worli. Each is a list of 100 m blocks: `street`, `metro`, `sea`, `link`, and the galis `chawl` and `bazaar`. `street` is in `assets/pack.js`; the others are one script each and load when a map is picked.
+
+Base numbers come from the prototype (`DC.RULES`): 42 m/s, 62 with chai, spin 0.75 s.
+Keys: A/D or arrows steer, S brake, P punch, Space hold and release to throw, C camera, Esc pause. Touch has a button for each except the camera.
+URL: `?seed=5` (same race every time), `map=andheri|girgaon|sealink`, `q=cpu|phone|high`, `scale=0.5`.
+
+Differences from the prototype, all deliberate: everything above except the punch, the throws and the chai; and
 
 - The race is 3,020 m with the parcel at 1,120 m, not 1,150 and 420: the owner asked for a longer race.
 - The kerb stops the scooter at 6.7 m, not 7.5 m, which was on the footpath here.
 - Collision boxes use the real vehicle sizes with the prototype's factors (a bus is 9.6 m long, not 7.2).
 - A crash throws the scooter clear of the vehicle; it used to pass through.
-- Vehicles pick a lane that is free, and keep their distance. Rivals steer round traffic.
-- A rival more than 120 m ahead waits there; it used to jump back to 30 m in plain sight.
-- The rocket homes in on the next rival and the sutli bomb flies in an arc, as the handover describes.
-- Best time is kept on the device.
+- Vehicles pick a lane that is free, and keep their distance.
+- The rocket homes in on whoever has the parcel and the sutli bomb flies in an arc.
 
-Files: `js/race.js` (rules, rivals, gates), `js/game.js` (lobby, HUD, input, cameras), `js/audio.js` (synthesised sound), `js/device.js` (quality tier, resolution governor), `game.css`.
+The road is straight for the rules and the light; `bend()` in `js/shaders.js` curves the picture. Anything new that is drawn must go through it.
 
-Not in yet: new city areas (the 100 m block repeats), pedestrians crossing, signals, Vimal Ki Pichkari, Nimbu Mirchi, Papa Ki Pari.
+Balance, 12 simulated races per map: a rider who punches in time and dodges wins 10 to 11, one who only steers wins 0 to 2. The simulated rider reacts faster than a person.
+
+Files: `js/race.js` (routes, rules, rivals, galis), `js/game.js` (lobby, HUD, input, cameras), `js/audio.js` (synthesised sound), `js/device.js` (quality tier, resolution governor), `game.css`.
+
+Not in yet: pedestrians crossing, signals, Vimal Ki Pichkari, Nimbu Mirchi, Papa Ki Pari.
 
 Measured during real races, SwiftShader on 4 cores, all 14 techniques on, governor on:
 
@@ -103,4 +116,4 @@ The 15k budget and "photorealistic street, detailed scooter and rider" cannot bo
 ## Rebuilding assets
 
 Python 3.13 with `bpy`, `numpy`, `scipy`, `scikit-image`, `Pillow`, `OpenEXR`. Each script in `tools/` states its arguments at the top.
-Order: `signs.js` (once for `signs.html`, once for `labels.html`) → `atlas.py`, `textures.py`, `leaf.py` → `sheet.py` → `vehicles.py`, `street.py`, `race.py` → `pack.py`.
+Order: `signs.js` (once for `signs.html`, once for `labels.html`) → `atlas.py`, `textures.py`, `leaf.py` → `sheet.py` → `vehicles.py`, `street.py`, `areas.py` (once per area), `race.py` → `pack.py`. `blocks.py` holds what the streets share.

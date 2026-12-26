@@ -67,6 +67,8 @@
         uEnd: v(200),
         uImp: v(Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0))),
         uHead: v(new THREE.Vector4(0, 1, 0, 0)),
+        uBend: v(new THREE.Vector4()),
+        uPole: v(new THREE.Vector4(...DC.POLES.main)),
         uS0: v(new THREE.Matrix4()),
         uS1: v(new THREE.Matrix4()),
         tS0: v(null),
@@ -146,6 +148,7 @@
         fabricB: { d: { PLAIN: 1, K_TINT: 1 } },
         cloth2: { d: { PLAIN: 1, K_CLOTH2: 1 } },
         glass: { d: { PLAIN: 1, K_GLASS: 1 } },
+        sea: { d: { PLAIN: 1, K_SEA: 1 } },
         emit: { d: { PLAIN: 1, K_EMIT: 1 }, emit: 1 },
         lamp: { d: { PLAIN: 1, K_EMIT: 1 }, emit: 2 },
       };
@@ -230,28 +233,14 @@
       this.lampPower = { value: 1 };
       // street blocks, four 25 m sections each: 'static' always, 'detail' close by, 'props' in a full and a light version
       this.halves = [];
+      this.slots = {}; // which kind of block stands in place k
+      BLOCKS.forEach((k) => (this.slots[k] = 'street'));
       const roadGeo = new THREE.PlaneGeometry(15, 25, 1, 3).rotateX(-Math.PI / 2);
       const white = new Float32Array(roadGeo.attributes.position.count * 4).fill(1);
       for (let i = 0; i < white.length; i++) if (i % 4 < 3) white[i] = Math.SQRT1_2;
       roadGeo.setAttribute('color', new THREE.BufferAttribute(white, 4));
-      for (const k of BLOCKS)
-        for (const h of [0, 1, 2, 3]) {
-          const g = new THREE.Group();
-          g.position.z = k * DC.BLOCK;
-          this.scene.add(g);
-          const half = { g, z0: k * DC.BLOCK - h * 25, sets: [], detail: [], wire: [], props: [], propsL: [], k, h };
-          for (const p of M.street) {
-            if (p.node === 'static' + h) half.sets.push(this.add(g, p, p.mat, { cast: !/paver|atlas|lamp/.test(p.mat) }));
-            if (p.node === 'detail' + h) half.detail.push(this.add(g, p, p.mat, { cast: false }));
-            if (p.node === 'wire' + h) half.wire.push(this.add(g, p, p.mat, { cast: false }));
-            if (p.node === 'props' + h) half.props.push(this.add(g, p, p.mat, { cast: false }));
-            if (p.node === 'propsL' + h) half.propsL.push(this.add(g, p, p.mat));
-          }
-          const road = { geo: roadGeo, offset: new V3(0, 0, -12.5 - 25 * h), pivot: new V3(), scale: 1, tris: 6 };
-          half.road = this.add(g, road, 'road', { cast: false });
-          half.sets.push(half.road);
-          this.halves.push(half);
-        }
+      this.roadGeo = roadGeo;
+      this.addBlock('street');
 
       // hero: root (position, yaw) > lean > { wheelR, body > { main, rider }, steer > wheelF }
       const H = (this.hero = {
@@ -411,44 +400,71 @@
         return g;
       };
       const sd = DC.PALETTES.golden.sunDir;
-      const day = [];
-      const night = [];
-      for (const k of [1, 0, -1]) {
-        tree.forEach(([x, y, h, sp], i) => {
-          for (let n = 0; n < 2; n++) {
-            const f = (((i * 7 + n * 13) % 10) / 10 - 0.45) * sp * 1.2;
-            const o = [x - Math.sign(x) * sp * (0.2 + 0.35 * n), h * (0.86 - 0.16 * n), k * 100 - y + f];
-            day.push([
-              [...o, 0.55 + 0.2 * ((i + n) % 3)],
-              [-sd.x, -sd.y, -sd.z, (o[1] - 0.1) / sd.y],
+      const RN = 100;
+      const blank = Array.from({ length: RN }, () => [
+        [0, 0, 0, 0],
+        [0, -1, 0, 1],
+      ]);
+      this.placeRays = () => {
+        const day = [];
+        const night = [];
+        const gali = DC.GALIS.includes(this.slots[0]);
+        const [px, py] = DC.POLES[gali ? 'gali' : 'main'];
+        for (const k of [1, 0, -1]) {
+          const kind = this.slots[k];
+          if (kind === 'street')
+            tree.forEach(([x, y, h, sp], i) => {
+              for (let n = 0; n < 2; n++) {
+                const f = (((i * 7 + n * 13) % 10) / 10 - 0.45) * sp * 1.2;
+                const o = [x - Math.sign(x) * sp * (0.2 + 0.35 * n), h * (0.86 - 0.16 * n), k * 100 - y + f];
+                day.push([
+                  [...o, 0.55 + 0.2 * ((i + n) % 3)],
+                  [-sd.x, -sd.y, -sd.z, (o[1] - 0.1) / sd.y],
+                ]);
+              }
+            });
+          else if (gali)
+            for (let i = 0; i < 12; i++)
+              day.push([
+                [0.9 * Math.sin(i * 2.4) + 0.5, 6.4, k * 100 - 5 - i * 8.3, 0.3 + 0.12 * (i % 3)],
+                [-sd.x, -sd.y, -sd.z, 6.2 / sd.y],
+              ]);
+          for (let i = 0; i < 4; i++) {
+            const x = i % 2 ? -px : px;
+            const z = k * 100 - 12.5 - 25 * i;
+            night.push([
+              [x, py - 0.05, z, gali ? 0.9 : 2],
+              [0, -1, 0, py - 0.15],
+            ]);
+            night.push([
+              [x, py - 0.05, z, gali ? 0.8 : 1.5],
+              [0, 0, 0, 0],
             ]);
           }
-        });
-        for (let i = 0; i < 4; i++) {
-          const x = i % 2 ? -5.9 : 5.9;
-          const z = k * 100 - 12.5 - 25 * i;
-          night.push([
-            [x, 8.2, z, 2.0],
-            [0, -1, 0, 8.1],
-          ]);
-          night.push([
-            [x, 8.2, z, 1.5],
-            [0, 0, 0, 0],
-          ]);
         }
-      }
+        [day, night].forEach((rows, i) => {
+          const g = this.rays[i].geometry;
+          rows.length = Math.min(rows.length, RN);
+          rows.forEach((r, j) => (g.attributes.aPos.array.set(r[0], j * 4), g.attributes.aAxis.array.set(r[1], j * 4)));
+          g.attributes.aPos.needsUpdate = g.attributes.aAxis.needsUpdate = true;
+          g.instanceCount = rows.length;
+        });
+      };
       const rm = this.raw(DC.RAYS, null, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-      this.rays = [new THREE.Mesh(inst(day, ['aPos', 'aAxis']), rm), new THREE.Mesh(inst(night, ['aPos', 'aAxis']), rm)];
+      this.rays = [new THREE.Mesh(inst(blank, ['aPos', 'aAxis']), rm), new THREE.Mesh(inst(blank, ['aPos', 'aAxis']), rm)];
       this.rays.forEach((m) => {
         m.frustumCulled = false;
         m.renderOrder = 6;
         this.fx.add(m);
       });
 
+      this.placeRays();
+
       this.movers = [H.root, ...this.traffic.map((v) => v.g)]; // left out of the reflection probe
       this.lamps = [{ g: H.body, k: DC.LAMPS.hero }, ...this.traffic.map((v) => ({ g: v.g, k: DC.LAMPS[v.type] }))];
       this.populate();
       this.lights(quad);
+      this.sets.forEach((s) => this.widen(s.mesh.geometry, s.mesh.scale.x, 5));
 
       // technique 8
       const N = (this.maxPuffs = 90);
@@ -508,11 +524,58 @@
           vertexShader: DC.DVERT,
           fragmentShader: DC.DFRAG,
           defines: leaf ? { K_LEAF: 1 } : {},
-          uniforms: { uTime: this.U.uTime, tA: { value: T.leafA } },
+          uniforms: { uTime: this.U.uTime, uBend: this.U.uBend, tA: { value: T.leafA } },
           side: THREE.DoubleSide,
           colorWrite: false,
         });
       this.depthMat = [null, depth(false), depth(true)];
+    }
+
+    /* five copies of a 100 m block, one for each place it can stand; layout() picks which are drawn */
+    addBlock(kind) {
+      const roadGeo = this.roadGeo;
+      const from = this.sets.length;
+      for (const k of BLOCKS)
+        for (const h of [0, 1, 2, 3]) {
+          const g = new THREE.Group();
+          g.position.z = k * DC.BLOCK;
+          this.scene.add(g);
+          const half = { kind, g, z0: k * DC.BLOCK - h * 25, sets: [], detail: [], wire: [], props: [], propsL: [], k, h };
+          for (const p of this.assets.M[kind]) {
+            if (p.node === 'static' + h) half.sets.push(this.add(g, p, p.mat, { cast: !/paver|atlas|lamp|sea/.test(p.mat) }));
+            if (p.node === 'detail' + h) half.detail.push(this.add(g, p, p.mat, { cast: false }));
+            if (p.node === 'wire' + h) half.wire.push(this.add(g, p, p.mat, { cast: false }));
+            if (p.node === 'props' + h) half.props.push(this.add(g, p, p.mat, { cast: false }));
+            if (p.node === 'propsL' + h) half.propsL.push(this.add(g, p, p.mat));
+          }
+          const road = { geo: roadGeo, offset: new V3(0, 0, -12.5 - 25 * h), pivot: new V3(), scale: 1, tris: 6 };
+          half.road = this.add(g, road, 'road', { cast: false });
+          half.sets.push(half.road);
+          this.halves.push(half);
+        }
+      // blocks never move: their matrices are computed once
+      this.halves.filter((h) => h.kind === kind).forEach((h) => h.g.traverse((o) => (o.updateMatrix(), (o.matrixAutoUpdate = false))));
+      this.sets.slice(from).forEach((s) => this.widen(s.mesh.geometry, s.mesh.scale.x, 16));
+      if (this.glow) this.refresh();
+    }
+
+    /* the curve is drawn by the shader, so culling must allow for parts that it moves into view */
+    widen(geo, scale, metres) {
+      if (geo.userData.wide) return;
+      geo.userData.wide = true;
+      if (!geo.boundingSphere) geo.computeBoundingSphere();
+      geo.boundingSphere.radius += metres / scale;
+    }
+
+    /* kinds: name of the block in each place, { 2, 1, 0, -1, -2 } */
+    layout(kinds) {
+      if (BLOCKS.every((k) => this.slots[k] === kinds[k])) return;
+      Object.assign(this.slots, kinds);
+      const gali = DC.GALIS.includes(this.slots[0]);
+      this.U.uPole.value.set(...DC.POLES[gali ? 'gali' : 'main']);
+      this.placeSigns();
+      this.placeRays();
+      this.shadowDirty = true;
     }
 
     /* the race adds its rivals, gates and pick-ups here */
@@ -529,10 +592,10 @@
       const e = 0.004;
       this.brandGeo = [0, 1, 2, 3, 4, 5].map((i) => {
         const x = (i % 3) / 3;
-        const y = Math.floor(i / 3) / 3;
-        return cut(0.33, 0.3, x + e, y + e, x + 1 / 3 - e, y + 1 / 3 - e);
+        const y = Math.floor(i / 3) / 4;
+        return cut(0.33, 0.3, x + e, y + e, x + 1 / 3 - e, y + 1 / 4 - e);
       });
-      this.bannerGeo = [0, 1, 2].map((i) => cut(14.4, 1.6, 0.001, (6 + i) / 9 + 0.001, 0.999, (7 + i) / 9 - 0.001));
+      this.bannerGeo = [0, 1, 2, 3, 4, 5].map((i) => cut(...(i === 3 ? [4.7, 0.66] : [14.4, 1.6]), 0.001, (6 + i) / 12 + 0.001, 0.999, (7 + i) / 12 - 0.001));
     }
 
     bagLabel(i) {
@@ -628,7 +691,7 @@
         const ahead = z - h.z0; // metres to the section in riding direction, and against it; negative inside
         const back = h.z0 - 25 - z;
         const near = Math.max(ahead, back);
-        const show = near < q.end && (ahead < 8 || fz < 0.5) && (back < 8 || fz > -0.5);
+        const show = this.slots[h.k] === h.kind && near < q.end && (ahead < 8 || fz < 0.5) && (back < 8 || fz > -0.5);
         h.g.visible = show;
         if (!show) continue;
         const m = near > q.far ? 'lite' : 'full';
@@ -641,7 +704,7 @@
       for (const v of this.traffic) {
         const d = Math.abs(z - v.g.position.z);
         const low = d > q.carNear;
-        v.g.visible = d < q.end;
+        v.g.visible = d < q.end && !v.off;
         for (const s of v.sets) {
           s.mesh.visible = s.low === low;
           s.mesh.material = low && d > q.far ? s.lite : s.full;
@@ -736,6 +799,8 @@
       hidden.forEach((g) => (g.visible = false));
       for (const s of this.sets) if (!s.opt.stretch) ((s.keepM = s.mesh.material), (s.mesh.material = s.lite));
       const lin = U.uLinear.value;
+      const bend = U.uBend.value.clone();
+      U.uBend.value.set(0, 0, 0, 0);
       U.uLinear.value = 1;
       U.tEnv.value = this.blank.texture;
       const cam = faces[face];
@@ -746,6 +811,7 @@
       this.r.setRenderTarget(null);
       U.tEnv.value = this.cube.texture;
       U.uLinear.value = lin;
+      U.uBend.value.copy(bend);
       for (const s of this.sets) if (!s.opt.stretch) s.mesh.material = s.keepM;
       hidden.forEach((g, i) => (g.visible = vis[i]));
       if (this.envDirty) this.envDirty--;
@@ -788,21 +854,36 @@
             }
           }
       }
-      for (const k of BLOCKS)
-        for (const [x, y, z0, z1, ...c] of this.assets.signs) {
-          A.push(x, y, z0 + k * DC.BLOCK + 0.3, 1.5);
-          B.push(x, y, z1 + k * DC.BLOCK - 0.3, 1);
-          C.push(...c, 0.62);
-          D.push(-Math.sign(x), 0, 0);
-        }
+      const first = A.length / 4;
+      const room = 45 * BLOCKS.length; // no block has more boards and lamps than that
+      for (let i = 0; i < room; i++) {
+        A.push(0, 0, 0, 0);
+        B.push(0, 0, 0, 1);
+        C.push(0, 0, 0, 0);
+        D.push(0, 0, 1);
+      }
       const g = new THREE.InstancedBufferGeometry();
       g.setAttribute('position', quad.attributes.position);
       g.setIndex(quad.index);
       this.glowA = attr(g, 'aA', A, 4);
       this.glowB = attr(g, 'aB', B, 4);
-      attr(g, 'aC', C, 4);
-      attr(g, 'aD', D, 3);
-      g.instanceCount = A.length / 4;
+      const aC = attr(g, 'aC', C, 4);
+      const aD = attr(g, 'aD', D, 3);
+      this.placeSigns = () => {
+        let i = first;
+        for (const k of BLOCKS)
+          for (const [x, y, z0, z1, ...c] of this.assets.signs[this.slots[k]] || []) {
+            const lamp = z0 === z1;
+            this.glowA.setXYZW(i, x, y, z0 + k * DC.BLOCK + (lamp ? 0 : 0.3), lamp ? 0.9 : 1.5);
+            this.glowB.setXYZW(i, x, y, z1 + k * DC.BLOCK - (lamp ? 0 : 0.3), 1);
+            aC.setXYZW(i, ...c, lamp ? 0.9 : 0.62);
+            aD.setXYZ(i, lamp ? 0 : -Math.sign(x), 0, lamp ? 1 : 0);
+            i++;
+          }
+        [this.glowA, this.glowB, aC, aD].forEach((a) => (a.needsUpdate = true));
+        g.instanceCount = i;
+      };
+      this.placeSigns();
       this.glowK = { value: new THREE.Vector2() };
       this.glow = new THREE.Mesh(g, this.raw(DC.GLOW, { uGlowK: this.glowK }, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
 
@@ -978,12 +1059,13 @@
       this.discs.forEach((m) => (m.visible = on.blur && this.spin.value > 0.05));
       this.tspin.value = 0.9;
       this.traffic.forEach((v) => {
-        v.hubs.visible = on.blur && Math.abs(v.g.position.z - cz) < 45;
+        v.blob.visible = !v.off;
+        v.hubs.visible = on.blur && !v.off && Math.abs(v.g.position.z - cz) < 45;
         if (v.hubs.visible) {
           v.hubs.position.copy(v.g.position);
           v.hubs.updateMatrixWorld(true);
         }
-        v.gg.visible = on.blur && Math.abs(v.vel.value.z) > 0.03 && Math.abs(v.g.position.z - cz) < 30;
+        v.gg.visible = on.blur && !v.off && Math.abs(v.vel.value.z) > 0.03 && Math.abs(v.g.position.z - cz) < 30;
         if (v.gg.visible) {
           v.gg.position.copy(v.g.position);
           v.gg.rotation.copy(v.g.rotation);

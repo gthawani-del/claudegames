@@ -10,6 +10,9 @@ precision highp sampler2DShadow;
 uniform mat4 viewMatrix;
 uniform vec3 cameraPosition;
 uniform float uTime;
+uniform vec4 uBend;      // road curve: x and y shift per square metre ahead, z where it starts
+// Geometry, light and rules live on a straight road; only the picture bends. Everything drawn must go through here.
+vec3 bend(vec3 p){ float d = max(uBend.z - p.z, 0.); return p + vec3(uBend.xy*d*d, 0.); }
 `;
 
   const WIND = /* glsl */ `
@@ -60,7 +63,7 @@ void main(){
 #ifdef K_PAINT
   vO = position / il;
 #endif
-  gl_Position = projectionMatrix * viewMatrix * w;
+  gl_Position = projectionMatrix * viewMatrix * vec4(bend(w.xyz), 1.);
 }
 `;
 
@@ -91,6 +94,7 @@ uniform vec2 uRes;
 uniform float uEnd;
 uniform vec4 uImp[8];
 uniform vec4 uHead;      // hero headlamp x, y, z, power
+uniform vec4 uPole;      // street lamps: distance from the middle, height, power | width of the street against a main road
 
 const float PI = 3.14159265;
 
@@ -139,7 +143,7 @@ float shadow(vec3 P, vec3 N, float d){
 // The probe is captured in the street; the canyon-shaped box turns it into local reflections.
 vec3 env(vec3 P, vec3 R, float lod){
   vec3 o_ = vec3(P.x, P.y, 0.);
-  vec3 k = (sign(R)*vec3(10.3, 26., 46.) + vec3(0., R.y>0. ? 0. : 25.9, 0.) - o_) / (R + sign(R)*1e-4 + 1e-5);
+  vec3 k = (sign(R)*vec3(10.3*uPole.w, 26., 46.) + vec3(0., R.y>0. ? 0. : 25.9, 0.) - o_) / (R + sign(R)*1e-4 + 1e-5);
   float t = min(k.x, min(k.y, k.z));
   return textureLod(tEnv, o_ + R*t - vec3(0., uProbe.y, 0.), lod).rgb;
 }
@@ -287,9 +291,10 @@ void main(){
     float zb = smoothstep(0.,aa, .25-abs(fract(P.x)-.5)) * smoothstep(0.,aa*8., 1.7-abs(pz-67.)) * step(ax, 6.8);
     float sl = smoothstep(0.,aa*8., .16-abs(pz-64.2))*step(ax,6.9);
     lane = max(lane, max(zb, sl));
+    lane *= step(.9, uPole.w);                               // galis have no markings
     float worn = smoothstep(.30, .62, hgt + .30 - m.g*.45 - .22*m.b);
     alb = mix(alb, vec3(.50,.49,.44)*(.7+.5*hgt), lane*worn*.86);
-    ao *= 1. - .35*smoothstep(6.9,7.5,ax);
+    ao *= 1. - .35*smoothstep(6.9,7.5,ax/uPole.w);
   #endif
 
   N = normalize(T*nxy.x + B*nxy.y*FLIPB + N*max(.35, 1.-dot(nxy,nxy)));
@@ -297,7 +302,7 @@ void main(){
   #ifdef K_ATLAS
     #ifdef SCAN
     vec3 ge = texture(tE, uv).rgb;
-    glow = ge*ge*uGlow;
+    glow = ge*ge*uGlow*(.2+.8*uPole.w);                     // shopfronts are an arm's length away in a gali
     #endif
   #endif
   #ifdef K_LABEL
@@ -323,6 +328,27 @@ void main(){
   vec3 e = vC.rgb * uEmit * (.55 + .45*max(dot(N,V),0.));
   o = vec4(uLinear > .5 ? e : pow(aces(e*3.), vec3(1./2.2)), 1.);
   return;
+#endif
+
+#ifdef K_SEA
+  {
+    // swell and chop from the straight-road position; the horizon colour does most of the work at this angle
+    vec2 q = P.xz; float t = uTime, f = 1./(1.+dist*.05);
+    vec2 g = vec2(sin(q.x*.35+t*1.1+sin(q.y*.13)*1.5), .4*sin(q.y*.31-t*.8+q.x*.1))*.09
+           + vec2(sin(q.x*1.7+q.y*.6+t*2.1), sin(q.y*2.3-q.x*.7+t*1.7))*.10*f + vec2(sin(q.x*4.9-t*3.1+q.y*2.), cos(q.y*5.7+t*2.7))*.07*f;
+    vec3 n = normalize(vec3(-g.x, 1., -g.y)), r = reflect(-V, n);
+    float fr = .03 + .72*pow(1.-max(dot(n,V),0.), 5.), up = clamp(r.y,0.,1.);
+    vec3 sky = mix(mix(uFog, uFogSun, pow(max(dot(r,uSunDir),0.),4.)), uSkyAmb*1.15, smoothstep(0.,.45,up));
+    vec3 col = mix(vec3(.020,.115,.135)*(uSkyAmb+uSun*.25), sky, fr);
+    col += uSun*pow(max(dot(r,uSunDir),0.), 180.)*2.2;
+    col += (uSkyAmb*.8+uSun*.3)*smoothstep(.62,.95, sin(q.x*.35+t*1.1+sin(q.y*.13)*1.5)*.5+.5)*smoothstep(26.,13.,abs(q.x))*.35*hash(floor(q*3.)+floor(t*2.));   // foam at the rocks
+    if (uLamp > .5) col += vec3(1.,.60,.27)*smoothstep(70.,14.,abs(q.x))*(.5+.5*sin(q.x*1.9+g.x*20.))*pow(max(0.,sin(q.y*.2513)),8.)*.30;   // lamps in the swell
+    float fg = max(1.-exp(-dist*uFogDen*.4), smoothstep(.72,1.,dist/uEnd));
+    float ms = max(dot(-V,uSunDir),0.); ms *= ms; ms *= ms;
+    col = mix(col, mix(uFog,uFogSun,ms), fg);
+    o = uLinear > 1.5 ? vec4(sqrt(clamp(col*.25,0.,1.)),1.) : uLinear > .5 ? vec4(min(col,vec3(24.)),1.) : vec4(pow(aces(col),vec3(1./2.2)),1.);
+    return;
+  }
 #endif
 
   // ------------------------------------------------------------ water
@@ -356,6 +382,7 @@ void main(){
   vec3 amb = mix(uGndAmb, uSkyAmb, N.y*.5+.5) * ao;
   // sky seen from inside the street canyon is a slot overhead: walls get less of it lower down
   amb *= .62 + .38*smoothstep(0., 14., P.y + 9.*max(N.y,0.));
+  amb *= .5 + .5*uPole.w;
   vec3 dif = amb + uSun * (max(ndl,0.)*sh);
   vec3 sp = vec3(0.);
   vec3 H = normalize(uSunDir + V);
@@ -373,11 +400,11 @@ void main(){
     float zi = (-P.z - 12.5)/25., z0 = floor(zi);
     for (int i=0;i<2;i++){
       float k = z0 + float(i);
-      vec3 L = vec3(mod(k,2.) < .5 ? 5.9 : -5.9, 8.25, -(12.5 + 25.*k)) - P;
+      vec3 L = vec3(mod(k,2.) < .5 ? uPole.x : -uPole.x, uPole.y, -(12.5 + 25.*k)) - P;
       float d2 = dot(L,L);
       L *= inversesqrt(d2);
       float cone = smoothstep(.12, .75, L.y);
-      vec3 lc = vec3(1.,.60,.27) * (520.*cone/(d2+14.));
+      vec3 lc = vec3(1.,.60,.27) * (uPole.z*cone/(d2+14.));
       float nl = max(dot(N,L),0.);
       dif += lc*nl;
 #ifndef LITE
@@ -387,9 +414,9 @@ void main(){
 #endif
     }
 #ifdef K_ROAD
-    dif += vec3(1.,.74,.46) * (m.a*5.);                                       // light spilling out of the shops
+    dif += vec3(1.,.74,.46) * (uPole.w < .9 ? smoothstep(.2,2.6,ax)*1.5 : m.a*5.);                                       // light spilling out of the shops
 #else
-    dif += vec3(1.,.74,.46) * (1.7*smoothstep(4.6,.3,P.y)*smoothstep(5.5,10.,abs(P.x))*ao);
+    dif += vec3(1.,.74,.46) * (1.7*smoothstep(4.6,.3,P.y)*smoothstep(5.5*uPole.w,10.*uPole.w,abs(P.x))*ao);
 #endif
     vec3 L = P - uHead.xyz;                                                       // hero headlamp
     float dl = length(L); L /= dl;
@@ -406,9 +433,9 @@ void main(){
     vec3 through = uSun * (max(-ndl,0.)*.75 + .10*pow(max(dot(V,-uSunDir),0.),4.)) * shb;
     if (uLamp > .5) {
       float zi = (-P.z - 12.5)/25., k = floor(zi+.5);
-      vec3 L = vec3(mod(k,2.) < .5 ? 5.9 : -5.9, 8.25, -(12.5 + 25.*k)) - P;
+      vec3 L = vec3(mod(k,2.) < .5 ? uPole.x : -uPole.x, uPole.y, -(12.5 + 25.*k)) - P;
       float d2 = dot(L,L);
-      through += vec3(1.,.60,.27) * (520.*max(dot(-N,L)*inversesqrt(d2),0.)/(d2+14.)) * .6;
+      through += vec3(1.,.60,.27) * (uPole.z*max(dot(-N,L)*inversesqrt(d2),0.)/(d2+14.)) * .6;
       through += vec3(1.,.74,.46) * 1.5*max(N.y,0.);                               // the lit stall underneath
     }
     dif += through * (.35 + alb*1.3);                                              // dye filters it a second time: warmer, deeper
@@ -574,7 +601,7 @@ void main(){
   float s = sin(aData.y), c = cos(aData.y);
   vQ = position.xy;
   vec2 q = mat2(c,s,-s,c)*position.xy*aPos.w;
-  vec4 v = viewMatrix*vec4(aPos.xyz,1.);
+  vec4 v = viewMatrix*vec4(bend(aPos.xyz),1.);
   v.xy += q;
   vP = aPos.xyz + (transpose(mat3(viewMatrix))*vec3(q,0.));
   vD = aData;
@@ -617,7 +644,7 @@ void main(){
   float t = position.y*.5+.5, len = aAxis.w;
   vec3 p; vF = 1.;
   if (len < .01) {                                   // halo around a lamp
-    p = (viewMatrix*vec4(C,1.)).xyz + position*aPos.w;
+    p = (viewMatrix*vec4(bend(C),1.)).xyz + position*aPos.w;
     vS = 2.;
   } else {
     vec3 side = normalize(cross(A, V));
@@ -626,7 +653,7 @@ void main(){
     float d = abs(dot(A, V));
     vF = 1.-pow(d, 12.);                                   // Fresnel-style fade: no card is ever seen end-on
     vF *= smoothstep(1.5, 6., length(cameraPosition-q));
-    p = (viewMatrix*vec4(q,1.)).xyz;
+    p = (viewMatrix*vec4(bend(q),1.)).xyz;
     vS = fract(aPos.x*.37+aPos.z*.61);
   }
   vQ = vec2(position.x, t);
@@ -663,7 +690,7 @@ void main(){
   float d = length(T), g = aC.a * mix(uGlowK.x, uGlowK.y, aB.w);
   g *= smoothstep(-.05,.22, dot(T/d, aD)) * exp(-d*uFogDen*.8) * smoothstep(75.,55.,d) * smoothstep(.6,1.6,d);
   vG = aC.rgb*g;
-  vec3 a = (viewMatrix*vec4(aA.xyz,1.)).xyz, b = (viewMatrix*vec4(aB.xyz,1.)).xyz;
+  vec3 a = (viewMatrix*vec4(bend(aA.xyz),1.)).xyz, b = (viewMatrix*vec4(bend(aB.xyz),1.)).xyz;
   if (g < .004 || max(a.z,b.z) > -.4) { gl_Position = vec4(2.,2.,2.,1.); vQ = vec2(0.); vL = 0.; return; }
   vec2 s = b.xy/-b.z - a.xy/-a.z;
   s = length(s) < 1e-4 ? vec2(1.,0.) : normalize(s);
@@ -699,7 +726,7 @@ void main(){
   vec3 A = aX.xyz, S = normalize(cross(A, vec3(0.,1.,0.))), U = cross(S, A);
   vW = aO.xyz + A*(position.z*aO.w) + (S*position.x + U*position.y)*mix(.06, aX.w, position.z);
   vO = aO; vX = aX; vGain = aGain;
-  gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.);
+  gl_Position = projectionMatrix*viewMatrix*vec4(bend(vW),1.);
 }`,
     frag:
       COMMON +
@@ -734,7 +761,7 @@ void main(){
       COMMON +
       /* glsl */ `
 uniform mat4 projectionMatrix, modelMatrix; in vec3 position; in vec2 uv; out vec2 vQ;
-void main(){ vQ = uv; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`,
+void main(){ vQ = uv; gl_Position = projectionMatrix*viewMatrix*vec4(bend((modelMatrix*vec4(position,1.)).xyz),1.); }`,
     frag:
       COMMON +
       /* glsl */ `

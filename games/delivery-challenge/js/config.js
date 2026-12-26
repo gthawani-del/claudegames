@@ -145,6 +145,9 @@
     { id: 'beam', n: 14, name: 'Headlight beams', flag: null },
   ];
 
+  /* lamps the shader lights each kind of street with: distance from the middle, height, power; and its width against a main road */
+  DC.POLES = { main: [5.9, 8.25, 520, 1], gali: [1.9, 4.6, 95, 0.3] };
+  DC.GALIS = ['chawl', 'bazaar'];
   DC.BLOCK = 100;
   DC.LANES = [-5.25, -1.75, 1.75, 5.25];
 })();

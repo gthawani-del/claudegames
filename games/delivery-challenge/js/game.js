@@ -41,6 +41,7 @@
       sound: !!store.get('sound', true),
       raw: !!store.get('raw', true),
       cam: store.get('cam', 'chase') === 'first' ? 'first' : 'chase',
+      map: arg.get('map') || store.get('map', DC.ROUTES[0].id),
     };
     const app = (DC.app = { view, race, audio, opt, gpu, mode: 'lobby', paused: false, hold: false });
     if (arg.get('scale')) {
@@ -67,6 +68,54 @@
       };
       $('#brands').append(el);
     });
+    DC.ROUTES.forEach((m) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.textContent = m.name;
+      el.setAttribute('role', 'radio');
+      el.onclick = () => {
+        store.set('map', (opt.map = m.id));
+        audio.play('tap');
+        pickMap();
+      };
+      $('#maps').append(el);
+    });
+    /* the areas a map needs arrive one script at a time; the race waits for them, the lobby does not */
+    let picked = 0;
+    async function pickMap() {
+      const turnNo = ++picked;
+      const route = (race.route = DC.ROUTES.find((m) => m.id === opt.map) || DC.ROUTES[0]);
+      const go = $('#start');
+      app.ready = false;
+      go.disabled = true;
+      go.textContent = 'Loading map…';
+      if (app.mode === 'lobby') race.grid('lobby', 7);
+      sync();
+      const kinds = new Set([...route.blocks.map((b) => b[1]), ...route.forks.map((f) => f.kind)]);
+      try {
+        for (const kind of kinds) {
+          await DC.loadArea(assets, kind);
+          if (turnNo !== picked) return;
+          if (view.halves.some((h) => h.kind === kind)) continue;
+          view.addBlock(kind);
+          view.r.compile(view.scene, view.camera);
+          view.envDirty = 6;
+          await new Promise((ok) => setTimeout(ok, 30)); // let the lobby draw between two areas
+          if (turnNo !== picked) return;
+        }
+      } catch (e) {
+        console.error(e);
+        if (turnNo !== picked) return;
+        go.textContent = 'Map did not load. Try again';
+        go.disabled = false;
+        app.failed = true;
+        return;
+      }
+      app.failed = false;
+      go.textContent = 'Start race';
+      go.disabled = false;
+      app.ready = true;
+    }
     function sync() {
       $('#name').value = opt.name;
       document.querySelectorAll('#brands button').forEach((b, i) => b.setAttribute('aria-checked', i === opt.brand));
@@ -77,7 +126,9 @@
       sw('#night', opt.night, opt.night ? 'Night' : 'Day');
       sw('#sound', opt.sound, opt.sound ? 'On' : 'Off');
       sw('#raw', opt.raw, opt.raw ? 'On' : 'Off');
-      const best = +store.get('best-3km', 0);
+      document.querySelectorAll('#maps button').forEach((b, i) => b.setAttribute('aria-checked', DC.ROUTES[i] === race.route));
+      $('#r-name').textContent = race.route.line;
+      const best = +store.get('best-' + race.route.id, 0);
       $('#best').textContent = best ? `Best ${best.toFixed(1)} s` : '';
     }
     const flip = (key, then) => () => {
@@ -125,6 +176,7 @@
       toast('GO! BHAGO!', true);
       audio.play('done');
       app.shown = {};
+      ['#chat', '#fork', '#e-left', '#e-right', '#wipe', '#flash'].forEach((q) => ($(q).hidden = true));
     }
     function pause(on) {
       app.paused = on && app.mode === 'race';
@@ -138,7 +190,8 @@
     $('#setup').onsubmit = (e) => {
       e.preventDefault();
       if (document.activeElement === $('#name')) $('#name').onchange();
-      if (app.mode === 'lobby') start();
+      if (app.failed) return void pickMap();
+      if (app.mode === 'lobby' && app.ready) start();
     };
     // Enter in the name field closes the keyboard; it does not start the race
     $('#name').onkeydown = (e) => {
@@ -153,14 +206,38 @@
     $('#pause').onclick = () => pause(true);
     race.say = (text, good) => toast(text, good);
     race.sound = (name) => audio.play(name);
+    /* show an element for a while; a fresh copy restarts its animation */
+    const timers = {};
+    function flashUp(q, ms) {
+      const old = $(q);
+      const el = old.cloneNode(true);
+      el.hidden = false;
+      old.replaceWith(el);
+      clearTimeout(timers[q]);
+      timers[q] = setTimeout(() => (el.hidden = true), ms);
+      return el;
+    }
+    race.chat = (text) => (flashUp('#chat', 3600).querySelector('span').textContent = text);
+    race.flash = () => flashUp('#flash', 350);
+    race.warp = (dx) => {
+      cx += dx * 0.8; // the camera jumps with the scooter
+      flashUp('#wipe', 620);
+    };
     race.done = (r) => {
-      const best = +store.get('best-3km', 0);
-      const record = !best || r.time < best;
-      if (record) store.set('best-3km', r.time);
-      $('#r-line').textContent = `${opt.name} for ${DC.BRANDS[opt.brand].id}. ` + (record ? 'Your best time yet.' : `Your best is ${best.toFixed(1)} s.`);
+      const key = 'best-' + race.route.id;
+      const best = +store.get(key, 0);
+      const record = r.won && (!best || r.time < best);
+      if (record) store.set(key, r.time);
+      const fine = r.challans ? ` Challans: ₹${(r.challans * 1000).toLocaleString('en-IN')}.` : '';
+      $('#r-title').textContent = r.won ? 'Delivered!' : 'Beaten!';
+      $('#r-line').textContent =
+        (r.won
+          ? `${opt.name} for ${DC.BRANDS[opt.brand].id}. ` + (record ? 'Your best time on this map.' : `Your best is ${best.toFixed(1)} s.`)
+          : `${DC.BRANDS[r.by].id} delivered your parcel.`) + fine;
       $('#r-time').textContent = r.time.toFixed(1) + ' s';
+      $('#r-stars').textContent = r.stars.toFixed(1) + ' ★';
+      $('#r-steals').textContent = r.steals;
       $('#r-ko').textContent = r.knockdowns;
-      $('#r-chai').textContent = r.chais;
       show('home');
       setTimeout(() => {
         if (app.mode !== 'home') return;
@@ -317,34 +394,76 @@
     const map = $('#map').getContext('2d');
     function drawMap() {
       const g = map;
+      const P = race.parcel;
+      const gali = race.gali;
+      const wide = gali ? 5 : 2; // pixels per metre across; along the road it is 0.6
+      const bend = (d) => 48 + race.curve * Math.max(0, d) * Math.max(0, d) * 2;
       g.setTransform(2, 0, 0, 2, 0, 0);
       g.fillStyle = '#2a0f1c';
       g.fillRect(0, 0, 96, 96);
-      g.fillStyle = '#54404a';
-      g.fillRect(31, 0, 34, 96);
-      g.fillStyle = race.parcel ? '#22c55e' : '#facc15';
-      g.fillRect(46.5, 0, 3, 74);
-      const dot = (x, z, r, c) => {
-        const y = 74 + (z - race.z) * 0.6;
+      const line = (width, color, from, to) => {
+        g.strokeStyle = color;
+        g.lineWidth = width;
+        g.beginPath();
+        for (let d = from; d <= to; d += 10) g.lineTo(bend(d), 74 - d * 0.6);
+        g.stroke();
+      };
+      line(gali ? 27 : 32, gali ? '#7a4a2a' : '#54404a', -40, 130);
+      line(3, race.mine ? '#22c55e' : '#facc15', 0, 130);
+      const dot = (x, z, r, c, ring) => {
+        const d = race.z - z;
+        const y = 74 - d * 0.6;
         if (y < -4 || y > 100) return;
         g.fillStyle = c;
         g.beginPath();
-        g.arc(48 + x * 2, y, r, 0, 6.3);
+        g.arc(bend(d) + x * wide, y, r, 0, 6.3);
         g.fill();
+        if (!ring) return;
+        g.strokeStyle = '#ffbf1f';
+        g.lineWidth = 3;
+        g.stroke();
       };
-      view.traffic.forEach((v) => dot(v.x, v.z, v.type === 'bus' ? 4 : 3, '#b9a9a0'));
-      view.chai.forEach((c) => dot(c.x, c.z, 2.6, '#ffbf1f'));
-      view.rivals.forEach((r) => dot(r.x, r.z, 4, r.stun > 0 ? '#7a2b2b' : '#ff4b3a'));
-      dot(race.x, race.z, 5, '#fff');
+      if (gali) view.obst.forEach((o) => o.off || !o.half || dot(o.x, o.z, 3, '#b9a9a0'));
+      else view.traffic.forEach((v) => dot(v.x, v.z, v.type === 'bus' ? 4 : 3, '#b9a9a0'));
+      if (race.fork) dot(-7.5, race.zOf(race.fork.from), 4.5, '#d946ef');
+      view.chai.forEach((c) => dot(c.x, c.z, 2.6, '#ffe9a8'));
+      view.rivals.forEach((r) => r.seen && dot(r.x, r.z, 4, r.stun > 0 ? '#7a2b2b' : '#ff4b3a', P.holder === r));
+      if (P.state !== 'held' && P.z < 9000) dot(P.x, P.z, 5, '#ffbf1f');
+      dot(race.x, race.z, 4.5, '#fff', race.mine);
     }
     const put = (id, v) => {
       if (app.shown[id] !== v) $(id).textContent = app.shown[id] = v;
     };
     app.shown = {};
     function hud() {
-      const left = Math.max(0, Math.round((race.parcel ? R.dropAt : R.parcelAt) - race.dist));
-      put('#g-what', race.parcel ? 'Deliver parcel' : 'Find parcel');
-      put('#g-dist', left + ' m');
+      const P = race.parcel;
+      const to = Math.max(0, Math.round(R.dropAt - race.dist));
+      if (P.state === 'gate') {
+        put('#g-what', 'Find parcel');
+        put('#g-dist', Math.max(0, Math.round(R.parcelAt - race.dist)) + ' m');
+      } else if (race.mine) {
+        put('#g-what', 'Deliver parcel');
+        put('#g-dist', to + ' m');
+      } else {
+        const gap = Math.round(P.s - race.dist || 0);
+        const d = P.state === 'loose' ? gap : Math.round(P.holder.s - race.dist);
+        put('#g-what', P.state === 'loose' ? 'Grab the parcel!' : DC.BRANDS[P.holder.brand].id + ' has it');
+        put('#g-dist', Math.abs(d) + (d < 0 ? ' m behind' : ' m ahead'));
+      }
+      const pos = 1 + view.rivals.filter((r) => r.s > race.dist).length;
+      put('#g-pos', pos + ['st', 'nd', 'rd', 'th'][pos - 1]);
+      const side = race.threat ? race.threat.side : '';
+      if (app.shown.side !== side) {
+        app.shown.side = side;
+        $('#e-left').hidden = side !== 'left';
+        $('#e-right').hidden = side !== 'right';
+      }
+      const f = race.fork;
+      if (app.shown.fork !== f) {
+        app.shown.fork = f;
+        $('#fork').hidden = !f;
+        if (f) $('#fork span').textContent = `Gali: ${f.saves} m shorter`;
+      }
       put('#g-speed', String(Math.round(race.speed * R.kmh)));
       put('#p-name', DC.POWERUPS[race.power].name);
       if (app.shown.kind !== race.power) $('#b-power').dataset.kind = app.shown.kind = race.power;
@@ -394,10 +513,11 @@
     view.dress(opt.brand);
     view.r.compile(view.scene, view.camera); // no shader hitch on the first chai or bomb
     view.r.compile(view.fx, view.camera);
+    pickMap(); // the first areas load while the lobby is already up
     lobby();
     for (let i = 0; i < 6; i++) app.frame(1 / 60);
     $('#load').hidden = true;
-    app.ready = true;
+    app.up = true;
     requestAnimationFrame((t) => ((last = t), tick(t)));
   }
 
