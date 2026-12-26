@@ -23,38 +23,38 @@ SwiftShader (software WebGL) in headless Chromium on a 4-core cloud machine, all
 
 | Window | Palette | Sustained | Worst second | p95 frame | Internal resolution |
 | --- | --- | --- | --- | --- | --- |
-| 390×844 | Golden Hour | 31.7 fps (22 s) | 28.0 | 50 ms | 183×396 |
-| 390×844 | Monsoon | 29.8 fps (22 s) | 26.6 | 50 ms | 166×360 |
-| 1280×720 | Golden Hour | 26.8 fps (14 s) | 13.5 | 67 ms | 337×189 |
+| 390×844 | Golden Hour | 30.4 fps (20 s) | 28.0 | 50 ms | 180×389 |
+| 390×844 | Monsoon | 30.4 fps (20 s) | 28.5 | 50 ms | 188×407 |
+| 1280×720 | Golden Hour | 27.2 fps (20 s) | 15.7 | 50 ms | 340×191 |
 
 The display runs at 60 Hz, so frames land on 16.7 ms steps; 50 ms is one missed step.
-About 70k triangles and 170 draw calls a frame (CPU tier), 91 MB of textures, 5 MB of packed assets.
+About 70k triangles and 170 draw calls a frame (CPU tier), 91 MB of textures, 5.5 MB of assets.
 
 ### Cost of each technique
 
-CPU tier at 176×380. Same frames replayed on and off, interleaved, fastest of three runs per frame. Differences under about 0.6 ms are noise.
-All on: 25.8 ms (golden), 25.4 ms (monsoon). All off: 12.8 and 13.9 ms.
+CPU tier at 176×380. Same frames replayed on and off, interleaved, fastest of three runs per frame. Differences under about 1.5 ms are noise (heat haze reads 1.1 ms at night, when it is not drawn) and are shown as <1.5.
+All on: 26.0 ms (golden), 25.3 ms (monsoon). All off: 14.3 and 14.9 ms.
 
 | # | Technique | Golden | Monsoon | Method | Limits |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Photoscanned assets | 7.5 | 6.5 | Scanned brick, concrete and plaster; 1024 px asphalt; 2048 px facade atlas; GLB kit | Asphalt is procedural. Textures are WebP, not KTX2. 14.3k-triangle hero, but the scene is far over 15k (see below) |
-| 2 | Clearcoat flakes | 0.6 | 0.4 | One tilted mirror per cell under a lacquer lobe at roughness .08; cells never go below a pixel | Flakes are hard to see at CPU resolution |
-| 3 | Dynamic reflections | 2.2 | 1.2 | 128 px cube captured in the street on a palette switch, box-projected; Phone/High add a half-resolution mirror pass | CPU tier has no mirror pass, so vehicles do not reflect. The cube refreshes live on High only |
-| 4 | Parallax occlusion | 3.1 | 3.1 | 4–6 linear steps plus interpolation; height in albedo alpha; road, paving and brick | Fades out by 16 m on CPU, 25 m elsewhere. No self-shadowing |
-| 5 | Leaf translucency | 0.2 | 0.2 | Alpha cards, back-light term × thickness map, vertex wind | Alpha-tested, so edges shimmer |
-| 6 | Cascaded shadows | 4.7 | 2.0 | Two 1024 px cascades, texel-snapped, hardware PCF | On CPU the near cascade holds vehicles only; the street uses the far one, refreshed every 8th frame |
-| 7 | Ripple simulation | 0 | 2.0 | Ring buffer of 8 wheel impulses + procedural rain rings, all in the shader | Rings do not bounce off puddle edges |
-| 8 | Volumetric smoke | 0.1 | 0.1 | 60–90 lit billboards with wrap light | Soft edges are computed against road and facades, not from a depth texture, so puffs cut hard into vehicles |
-| 9 | Heat haze | 0.3 | off | Copies the frame behind the exhaust and far road, reads it back with a .0024–.004 offset | Off at night, as specified |
-| 10 | God rays | 0 | 0.6 | Additive cards along the sun axis; lamp cones at night | Fixed places; they ignore moving objects |
-| 11 | Motion blur | 0.4 | 0 | Wheel discs replace spokes; traffic drawn again, stretched along its relative motion | Traffic wheels do not turn when it is off |
+| 1 | Photoscanned assets | 9.6 | 6.7 | Scanned asphalt (1024 px), brick, concrete and plaster; 2048 px facade atlas; GLB kit | Paving, leaves and facades are modelled, not scanned. Textures are WebP, not KTX2. 14.3k-triangle hero, but the scene is far over 15k (see below) |
+| 2 | Clearcoat flakes | <1.5 | <1.5 | One tilted mirror per cell under a lacquer lobe at roughness .08; cells never go below a pixel | Flakes are hard to see at CPU resolution |
+| 3 | Dynamic reflections | <1.5 | <1.5 | 128 px cube captured in the street on a palette switch, box-projected; Phone/High add a half-resolution mirror pass | CPU tier has no mirror pass, so vehicles do not reflect. The cube refreshes live on High only |
+| 4 | Parallax occlusion | 3.7 | 2.5 | 4–6 linear steps plus interpolation; height in albedo alpha; road, paving and brick | Fades out by 16 m on CPU, 25 m elsewhere. No self-shadowing |
+| 5 | Leaf translucency | <1.5 | 1.5 | Alpha cards, back-light term × thickness map, vertex wind | Alpha-tested, so edges shimmer |
+| 6 | Cascaded shadows | 6.5 | 2.6 | Two 1024 px cascades, texel-snapped, hardware PCF | On CPU the near cascade holds vehicles only; the street uses the far one, refreshed every 8th frame |
+| 7 | Ripple simulation | <1.5 | <1.5 | Ring buffer of 8 wheel impulses + procedural rain rings, all in the shader | Rings do not bounce off puddle edges |
+| 8 | Volumetric smoke | <1.5 | <1.5 | 60–90 lit billboards with wrap light | Soft edges are computed against road and facades, not from a depth texture, so puffs cut hard into vehicles |
+| 9 | Heat haze | <1.5 | off | Copies the frame behind the exhaust and far road, reads it back with a .0024–.004 offset | Off at night, as specified |
+| 10 | God rays | <1.5 | <1.5 | Additive cards along the sun axis; lamp cones at night | Fixed places; they ignore moving objects |
+| 11 | Motion blur | <1.5 | <1.5 | Wheel discs replace spokes; traffic drawn again, stretched along its relative motion | Traffic wheels do not turn when it is off |
 
 ## Phase gate
 
 | Criterion | Result |
 | --- | --- |
-| 25–30 fps on a CPU renderer, 390×844 | **Pass**, at 0.43–0.47× resolution. The picture is soft |
-| 25–30 fps on a CPU renderer, 1280×720 | **Borderline**: 26.8 average with dips while the resolution settles |
+| 25–30 fps on a CPU renderer, 390×844 | **Pass**, at 0.46–0.48× resolution. The picture is soft |
+| 25–30 fps on a CPU renderer, 1280×720 | **Borderline**: 27.2 average with dips while the resolution settles |
 | 25–30 fps on a real mid-range phone | **Not tested** |
 | All 11 techniques present, each with its own switch | **Pass**: each switch was checked to change the picture; #7 by day only where a wheel is in water |
 | ≤ 15k triangles per scene | **Fail**: about 70k on CPU, up to about 280k on High including shadow and mirror passes. The hero alone is 14.3k |

@@ -97,18 +97,13 @@ def cracks(n, seed):
 N = 1024
 if os.path.exists(f'{SCAN}/asphalt_alb.png'):
     alb = srgb2lin(load('asphalt_alb', N))
-    nr = scan_nrm('asphalt_nrm'[:-4], N)
+    nr = scan_nrm('asphalt', N)
     ht = load('asphalt_h', N)[..., 0]
     ht = (ht - ht.min()) / (np.ptp(ht) + 1e-6)
     ro = load('asphalt_rgh', N)[..., 0]
-    c, w = cracks(N, 21)
-    ht = np.clip(ht * .55 + .4 - c * .6, 0, 1)
-    n2 = normal(gaussian_filter(1 - c, 1, mode='wrap'), 3, .012)
-    nr = nr + np.stack([n2[..., 0], n2[..., 1], 0 * c], -1)
-    nr /= np.linalg.norm(nr, axis=-1, keepdims=True)
-    alb = alb * (1 - .72 * c)[..., None]
-    alb *= .085 / alb.mean()
-    save('asphalt', alb, nr, np.clip(ro + .1 * c, 0, 1), ht)
+    ht = np.clip(.5 + (ht - np.median(ht)) * .9, 0, 1)
+    alb *= .072 / alb.mean()
+    save('asphalt', alb, nr, ro, ht)
 else:
     d1, d2, i = voronoi(N, 26000, 3)
     tone = rng.random(26000)[i]
