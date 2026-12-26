@@ -7,6 +7,7 @@ No new features until the retention test.
 Approved exceptions:
 
 - **Surfing mode** (`games/surf`), approved by the project owner on 2026-12-26 as a new feature. The exception covers this mode only.
+- **Landing page redesign** (`index.html`, `games.js`, `covers/`) as Ekdum Games, approved by the project owner on 2026-12-26. It covers the banner, the Continue row and the posters. Not covered: garage, changeable controls, accounts, search.
 
 ## Surf (`games/surf`)
 

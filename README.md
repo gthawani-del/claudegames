@@ -1,5 +1,5 @@
-# claudegames
-Games made in claude
+# Ekdum Games
+Free 3D browser games. The landing page is `index.html`, built from `games.js`.
 
 | Game | Folder | About |
 |---|---|---|
@@ -19,8 +19,8 @@ python3 -m http.server
 ## Add a game
 
 1. Put it in `games/<name>/` with its own `index.html`, using relative paths.
-2. Add a 1280x720 `cover.jpg` to that folder, or `covers/<name>.jpg` if the game must ship without image files.
-3. Add an entry to `games.js`. The landing page builds its card from that.
+2. Add its art to `covers/`: `<name>-tall.webp` (720x960, the lower third calm for the title) and `<name>-wide.webp` (1600x760, the left half calm).
+3. Add an entry to `games.js` with `<name>` as its `id`. The banner, the poster and the Continue row come from that.
 
 ## Reuse models
 

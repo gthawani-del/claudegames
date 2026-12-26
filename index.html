@@ -2,23 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Claudegames</title>
+    <title>Ekdum Games: free 3D games in your browser</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Free browser games. Pick one and play, nothing to install." />
-    <meta name="theme-color" content="#ffbf1f" />
-    <meta property="og:title" content="Claudegames" />
+    <meta
+      name="description"
+      content="Free 3D games in your browser. Tap and play, nothing to install."
+    />
+    <meta name="theme-color" content="#070b16" />
+    <meta property="og:title" content="Ekdum Games" />
     <meta
       property="og:description"
-      content="Free browser games. Pick one and play, nothing to install."
+      content="Free 3D games in your browser. Tap and play, nothing to install."
     />
-    <meta
-      property="og:image"
-      content="https://claudegames-red.vercel.app/games/raftaar/cover.jpg"
-    />
+    <meta property="og:image" content="https://claudegames-red.vercel.app/covers/og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link
       rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23e8321c'/><path d='M11 8l14 8-14 8z' fill='%23fff'/></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23101a30'/><path d='M4 22h5l2-6H6zM9 26 15 6l14 10z' fill='%23ff7a14'/></svg>"
     />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -27,197 +27,550 @@
     />
     <style>
       :root {
-        color-scheme: light;
-        --ground: #ffbf1f;
-        --ink: #2a0f1c;
-        --paper: #fff8e8;
-        --hot: #d92a14;
+        color-scheme: dark;
+        --ground: #070b16;
+        --panel: #101a30;
+        --line: #26334f;
+        --text: #f4f6fb;
+        --soft: #a9b4ca;
+        --hot: #ff7a14;
+        --fire: linear-gradient(180deg, #ff8f24, #f2560a);
+        --edge: max(4vw, 16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
       }
       * {
         box-sizing: border-box;
         min-width: 0;
       }
       body {
-        margin: 0;
-        min-height: 100vh;
+        margin: 0 auto;
+        max-width: 1360px;
         background: var(--ground);
-        color: var(--ink);
+        color: var(--text);
         font:
-          500 18px/1.45 'Anek Devanagari',
+          500 17px/1.4 'Anek Devanagari',
           'Trebuchet MS',
           system-ui,
           sans-serif;
-        padding: clamp(24px, 4vw, 52px) max(5vw, 16px, env(safe-area-inset-right, 0px))
-          calc(32px + env(safe-area-inset-bottom, 0px))
-          max(5vw, 16px, env(safe-area-inset-left, 0px));
-      }
-      header,
-      main {
-        max-width: 1240px;
-        margin-inline: auto;
-      }
-      h1,
-      h2 {
-        margin: 0;
-        font-weight: 800;
-        font-stretch: 125%;
-        line-height: 1.05;
-        letter-spacing: -0.02em;
-      }
-      h1 {
-        font-size: clamp(38px, 6vw, 68px);
-      }
-      header p {
-        margin: 6px 0 clamp(20px, 3vw, 34px);
-        font-size: clamp(18px, 2vw, 22px);
-      }
-      #games {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-        gap: clamp(18px, 2.4vw, 30px);
-      }
-      a {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        background: var(--paper);
-        color: inherit;
-        text-decoration: none;
-        border-radius: 18px;
-        overflow: hidden;
-        box-shadow: 0 8px 0 var(--ink);
-        transition:
-          transform 0.14s,
-          box-shadow 0.14s;
+        padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
         -webkit-tap-highlight-color: transparent;
       }
-      a:focus-visible {
-        outline: 4px solid var(--ink);
-        outline-offset: 4px;
+      h1,
+      h2,
+      h3,
+      p,
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
       }
-      a:active {
-        transform: translateY(6px);
-        box-shadow: 0 2px 0 var(--ink);
+      a {
+        color: inherit;
+        text-decoration: none;
       }
       img {
         display: block;
         width: 100%;
-        height: auto;
-        aspect-ratio: 16 / 9;
+        height: 100%;
         object-fit: cover;
-        background: var(--ink);
       }
-      .info {
-        flex: 1;
+      :focus-visible {
+        outline: 3px solid var(--hot);
+        outline-offset: 3px;
+      }
+
+      /* slanted lettering, for the logo and the names of games */
+      .name {
+        font-weight: 800;
+        font-stretch: 112%;
+        line-height: 0.86;
+        letter-spacing: -0.02em;
+        text-transform: uppercase;
+        transform: translateX(-0.09em) skewX(-9deg);
+        transform-origin: 0 100%;
+        text-wrap: balance;
+        text-shadow: 0 2px 18px rgb(4 7 16 / 0.7);
+      }
+      .go {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        border-radius: 12px;
+        background: var(--fire);
+        color: #1b0a00;
+        font-weight: 800;
+      }
+      .go::before {
+        content: '';
+        width: 0.66em;
+        height: 0.8em;
+        background: currentColor;
+        clip-path: polygon(0 0, 100% 50%, 0 100%);
+        margin-top: -0.16em; /* the font sits high in its line */
+      }
+
+      header {
+        padding: calc(14px + env(safe-area-inset-top, 0px)) var(--edge) 12px;
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 29px;
+      }
+      h1 svg {
+        height: 36px;
+        flex: none;
+      }
+      h1 .name {
+        text-shadow: none;
+        padding-top: 0.16em;
+      }
+      h1 em {
+        font-style: normal;
+        color: var(--hot);
+      }
+
+      /* banner */
+      #hero {
+        position: relative;
+        padding-inline: var(--edge);
+      }
+      #slides {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+        border-radius: 22px;
+        background: var(--panel);
+      }
+      #slides::-webkit-scrollbar {
+        display: none;
+      }
+      #slides li {
+        flex: 0 0 100%;
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+      }
+      #slides a {
+        position: relative;
+        display: block;
+        height: clamp(380px, 118vw, 60svh);
+        overflow: hidden;
+      }
+      #slides a:focus-visible {
+        outline-offset: -5px;
+        border-radius: 22px;
+      }
+      #slides img {
+        height: 80%;
+        object-position: 50% var(--focus, 42%);
+      }
+      #slides .text {
+        position: absolute;
+        inset: 0;
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        gap: 8px;
-        padding: 20px 22px 24px;
+        justify-content: flex-end;
+        padding: 18px 18px 44px;
+        background: linear-gradient(
+          0deg,
+          var(--ground) 21%,
+          rgb(7 11 22 / 0.72) 38%,
+          transparent 58%
+        );
       }
-      h2 {
-        font-size: 26px;
+      #slides .name {
+        font-size: clamp(38px, 11.5vw, 54px);
       }
-      .info p {
-        margin: 0;
+      #slides p {
+        margin: 8px 0 14px;
+        max-width: 34ch;
+        color: #dfe5f1;
       }
-      .plays {
-        font-size: 16px;
-        opacity: 0.78;
+      #slides .go {
+        min-height: 50px;
+        padding: 4px 26px 0;
+        font-size: 20px;
       }
-      .play {
-        margin-top: auto;
+      #dots {
+        position: absolute;
+        right: var(--edge);
+        bottom: 0;
+        left: var(--edge);
+        display: flex;
+        justify-content: center;
+      }
+      #dots button {
+        width: 34px;
+        height: 38px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+      }
+      #dots button::before {
+        content: '';
+        display: block;
+        width: 8px;
+        height: 8px;
+        margin: auto;
+        border-radius: 4px;
+        background: rgb(255 255 255 / 0.5);
+        transition: width 0.2s;
+      }
+      #dots [aria-current='true']::before {
+        width: 24px;
         background: var(--hot);
-        color: #fff;
-        font-weight: 700;
+      }
+
+      section {
+        padding: 26px var(--edge) 0;
+      }
+      section h2 {
+        font-size: 23px;
+        font-weight: 800;
+        line-height: 1.1;
+        margin-bottom: 12px;
+      }
+
+      /* played before */
+      #again ul {
+        display: grid;
+        gap: 10px;
+      }
+      #again a {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        height: 84px;
+        padding-right: 14px;
+        overflow: hidden;
+        border-radius: 16px;
+        background: var(--panel);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      #again li:first-child a {
+        box-shadow: inset 0 0 0 2px var(--hot);
+      }
+      #again img {
+        flex: none;
+        width: 96px;
+        object-position: 50% 30%;
+        clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%);
+      }
+      #again div {
+        flex: 1;
+      }
+      #again h3 {
         font-size: 19px;
-        line-height: 1;
-        padding: 15px 28px 12px;
-        border-radius: 999px;
+        line-height: 1.15;
       }
+      #again p {
+        color: var(--soft);
+        font-size: 15px;
+      }
+      #again .go {
+        min-height: 44px;
+        padding: 3px 16px 0;
+      }
+
+      @media (max-width: 380px) {
+        #again a {
+          gap: 10px;
+          padding-right: 10px;
+        }
+        #again img {
+          width: 72px;
+        }
+        #again h3 {
+          font-size: 17px;
+        }
+        #again .go {
+          padding-inline: 12px;
+        }
+      }
+
+      /* posters */
+      #all ul {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      #all a {
+        position: relative;
+        display: block;
+        aspect-ratio: 3 / 4;
+        overflow: hidden;
+        border-radius: 18px;
+        background: var(--panel);
+      }
+      #all .text {
+        position: absolute;
+        inset: auto 0 0;
+        padding: 70px 13px 13px;
+        background: linear-gradient(0deg, rgb(4 7 16 / 0.94) 22%, transparent);
+      }
+      #all .name {
+        font-size: clamp(21px, 6.4vw, 34px);
+      }
+      #all p {
+        margin-top: 5px;
+        color: #d3dbea;
+        font-size: 15px;
+        line-height: 1.2;
+      }
+
       @media (hover: hover) {
-        a:hover {
-          transform: translateY(-4px);
-          box-shadow: 0 12px 0 var(--ink);
+        #all img,
+        #slides img {
+          transition: transform 0.35s;
         }
-        a:hover .play {
-          background: var(--ink);
+        #all a:hover img,
+        #slides a:hover img {
+          transform: scale(1.03);
+        }
+        a:hover .go {
+          filter: brightness(1.1);
         }
       }
-      /* A single game gets the whole width */
-      li:only-child {
-        grid-column: 1 / -1;
-      }
-      @media (min-width: 820px) {
-        li:only-child a {
-          flex-direction: row;
+      @media (min-width: 720px) {
+        h1 {
+          font-size: 36px;
         }
-        li:only-child img {
-          width: 66%;
+        h1 svg {
+          height: 44px;
         }
-        li:only-child .info {
+        #slides a {
+          height: clamp(320px, 42vw, min(560px, 64svh));
+        }
+        #slides img {
+          height: 100%;
+          object-position: 60% 40%;
+        }
+        #slides .text {
           justify-content: center;
-          gap: 14px;
-          padding: 28px clamp(24px, 3vw, 44px);
+          padding: 32px clamp(28px, 4vw, 56px);
+          background: linear-gradient(
+            90deg,
+            rgb(4 7 16 / 0.9) 8%,
+            rgb(4 7 16 / 0.62) 34%,
+            transparent 62%
+          );
         }
-        li:only-child h2 {
-          font-size: clamp(32px, 3.4vw, 46px);
+        #slides .name {
+          font-size: clamp(48px, 6.4vw, 84px);
+          max-width: 6.2em;
         }
-        li:only-child .play {
-          margin-top: 12px;
-          font-size: 23px;
-          padding: 18px 38px 14px;
+        #slides p {
+          margin: 14px 0 20px;
+          max-width: min(34ch, 38vw);
+          font-size: 20px;
+        }
+        #again ul {
+          grid-template-columns: 1fr 1fr;
+        }
+        #all ul {
+          grid-template-columns: repeat(4, 1fr);
+          gap: 18px;
+        }
+        #all .name {
+          font-size: clamp(22px, 2.7vw, 36px);
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        a {
-          transition: none;
+        * {
+          transition: none !important;
         }
+      }
+      [hidden] {
+        display: none !important;
       }
     </style>
   </head>
   <body>
     <header>
-      <h1>Claudegames</h1>
-      <p>Pick a game and play. Nothing to install.</p>
+      <h1>
+        <svg viewBox="0 0 52 40" aria-hidden="true">
+          <path fill="#ff7a14" d="M0 30h8l3-9H3zM10 38h8L30 2h-8z" />
+          <path fill="#fff" d="M22 38 33 5l19 15z" />
+        </svg>
+        <span class="name">Ekdum <em>Games</em></span>
+      </h1>
     </header>
     <main>
-      <ul id="games"></ul>
+      <div id="hero" role="region" aria-label="Featured games">
+        <ul id="slides"></ul>
+        <div id="dots"></div>
+      </div>
+      <section id="again" hidden>
+        <h2>Continue</h2>
+        <ul></ul>
+      </section>
+      <section id="all">
+        <h2>All games</h2>
+        <ul></ul>
+      </section>
       <noscript>These games need JavaScript. Turn it on and reload.</noscript>
     </main>
     <script src="games.js"></script>
     <script>
+      const $ = (q) => document.querySelector(q);
       const el = (tag, props, ...kids) => {
         const e = Object.assign(document.createElement(tag), props);
         e.append(...kids);
         return e;
       };
-      document
-        .getElementById('games')
-        .append(
-          ...GAMES.map((g) =>
-            el(
-              'li',
+      const get = (key) => {
+        try {
+          return JSON.parse(localStorage.getItem(key));
+        } catch {
+          return null; // storage is blocked, or the value is not ours to read
+        }
+      };
+      const link = (g, props, ...kids) => {
+        const a = el('a', { href: `games/${g.id}/`, ...props }, ...kids);
+        a.addEventListener('click', () => {
+          try {
+            localStorage.setItem(
+              'ekdum.played',
+              JSON.stringify({ ...get('ekdum.played'), [g.id]: Date.now() }),
+            );
+          } catch {}
+        });
+        return a;
+      };
+
+      // ---- banner
+      const slides = $('#slides'),
+        dots = $('#dots');
+      GAMES.forEach((g, i) => {
+        const art = el(
+          'picture',
+          {},
+          el('source', { media: '(min-width: 720px)', srcset: `covers/${g.id}-wide.webp` }),
+          el('img', {
+            src: `covers/${g.id}-tall.webp`,
+            alt: g.alt,
+            loading: i ? 'lazy' : 'eager',
+            draggable: false,
+          }),
+        );
+        if (g.focus) art.style.setProperty('--focus', g.focus);
+        slides.append(
+          el(
+            'li',
+            {},
+            link(
+              g,
               {},
+              art,
               el(
-                'a',
-                { href: g.path },
-                el('img', { src: g.cover, alt: g.alt, width: 1280, height: 720 }),
-                el(
-                  'div',
-                  { className: 'info' },
-                  el('h2', { textContent: g.title }),
-                  el('p', { textContent: g.about }),
-                  el('p', { className: 'plays', textContent: g.plays }),
-                  el('span', { className: 'play', textContent: 'Play' }),
-                ),
+                'div',
+                { className: 'text' },
+                el('h2', { className: 'name', textContent: g.title }),
+                el('p', { textContent: g.about }),
+                el('span', { className: 'go', textContent: 'Play now' }),
               ),
             ),
           ),
         );
+        const b = el('button', { type: 'button', ariaLabel: `Show ${g.title}` });
+        b.onclick = () => {
+          stop();
+          show(i);
+        };
+        dots.append(b);
+      });
+      const calm = matchMedia('(prefers-reduced-motion: reduce)');
+      const at = () => Math.round(slides.scrollLeft / slides.clientWidth) || 0;
+      const show = (i) =>
+        slides.scrollTo({
+          left: i * slides.clientWidth,
+          behavior: calm.matches ? 'auto' : 'smooth',
+        });
+      const mark = () =>
+        [...dots.children].forEach((b, i) => b.setAttribute('aria-current', i === at()));
+      slides.addEventListener('scroll', mark, { passive: true });
+      mark();
+      // moves on by itself until the player touches it
+      const timer = setInterval(() => {
+        if (!document.hidden && !calm.matches && scrollY < 200) show((at() + 1) % GAMES.length);
+      }, 6000);
+      const stop = () => clearInterval(timer);
+      for (const t of ['pointerdown', 'wheel', 'focusin', 'mouseenter'])
+        slides.addEventListener(t, stop, { passive: true });
+
+      // ---- posters
+      $('#all ul').append(
+        ...GAMES.map((g) =>
+          el(
+            'li',
+            {},
+            link(
+              g,
+              {},
+              el('img', {
+                src: `covers/${g.id}-tall.webp`,
+                alt: '',
+                loading: 'lazy',
+                width: 720,
+                height: 960,
+              }),
+              el(
+                'div',
+                { className: 'text' },
+                el('h3', { className: 'name', textContent: g.title }),
+                el('p', { textContent: g.kind }),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // ---- the last two games played on this device
+      const day = (t) => {
+        const n = Math.round(
+          (new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5,
+        );
+        return n < 1 ? 'Played today' : n < 2 ? 'Played yesterday' : `Played ${n} days ago`;
+      };
+      function again() {
+        const played = get('ekdum.played') || {};
+        const list = GAMES.filter((g) => played[g.id] > 0)
+          .sort((a, b) => played[b.id] - played[a.id])
+          .slice(0, 2);
+        $('#again').hidden = !list.length;
+        $('#again ul').replaceChildren(
+          ...list.map((g) => {
+            const best = Number(g.best?.(get));
+            return el(
+              'li',
+              {},
+              link(
+                g,
+                {},
+                el('img', { src: `covers/${g.id}-tall.webp`, alt: '' }),
+                el(
+                  'div',
+                  {},
+                  el('h3', { textContent: g.title }),
+                  el('p', {
+                    textContent:
+                      best > 0
+                        ? `Best ${Math.round(best).toLocaleString('en-IN')}`
+                        : day(played[g.id]),
+                  }),
+                ),
+                el('span', { className: 'go', textContent: 'Play' }),
+              ),
+            );
+          }),
+        );
+      }
+      again();
+      addEventListener('pageshow', again); // also when the browser brings the page back as it was
     </script>
   </body>
 </html>
