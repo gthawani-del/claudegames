@@ -1,0 +1,34 @@
+import { chromium } from '/opt/node-tools/node_modules/playwright/index.mjs';
+import sparticuz from '@sparticuz/chromium';
+import { execSync } from 'child_process';
+const Q = process.env.Q || 'low', CAM = +(process.env.CAM || 0), SEC = +(process.env.SEC || 20), URL = process.env.URL || 'http://localhost:8767/index.html';
+const args = [...sparticuz.args.filter(a=>!a.startsWith('--single-process')), '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-precise-memory-info'];
+const b = await chromium.launch({ executablePath: await sparticuz.executablePath(), args, headless: true });
+const p = await b.newPage({ viewport: { width: +(process.env.W||1280), height: +(process.env.H||720) }, deviceScaleFactor: 1 });
+p.on('pageerror', e => console.log('[pageerror]', e.message));
+await p.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.__cb = []; window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); window.__cb.push(performance.now() - a); }); });
+await p.addInitScript(q => { localStorage.setItem('safina.q', JSON.stringify(q)); }, Q);
+const tLoad = Date.now(); await p.goto(URL + '?' + Date.now());
+for (let i = 0; i < 90; i++) { await p.waitForTimeout(1000); if (await p.evaluate(() => document.getElementById('load').className === 'hide')) break; }
+const loadS = (Date.now() - tLoad) / 1000;
+const info = await p.evaluate(() => { const gl = window.__game.renderer.getContext(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return { renderer: d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), vendor: d ? gl.getParameter(d.UNMASKED_VENDOR_WEBGL) : '', dpr: window.__game.renderer.getPixelRatio(), size: [innerWidth, innerHeight] }; });
+await p.evaluate((cam) => { const g = window.__game; g.G.auto = true; g.startRace(); g.G.cam = cam; }, CAM);
+await p.waitForTimeout(7000);
+// CPU of all chromium processes during the window
+const pids = () => execSync(`pgrep -f "${sparticuz.executablePath ? 'chromium' : 'chrome'}" || true`).toString().trim().split('\n').filter(Boolean);
+const cpuT = () => { let t = 0; for (const pid of pids()) { try { const s = execSync(`cat /proc/${pid}/stat`).toString().split(') ')[1].split(' '); t += +s[11] + +s[12]; } catch {} } return t; };
+const rss = () => { let t = 0; for (const pid of pids()) { try { t += +execSync(`awk '/VmRSS/{print $2}' /proc/${pid}/status`).toString(); } catch {} } return t / 1024; };
+const procCpu = () => { const o = { gpu: 0, renderer: 0, other: 0 }; for (const pid of pids()) { try { const cl = execSync(`tr '\\0' ' ' < /proc/${pid}/cmdline`).toString(); const s = execSync(`cat /proc/${pid}/stat`).toString().split(') ')[1].split(' '); const t = +s[11] + +s[12]; if (cl.includes('--type=gpu-process')) o.gpu += t; else if (cl.includes('--type=renderer')) o.renderer += t; else o.other += t; } catch {} } return o; };
+const pc0 = procCpu();
+await p.evaluate(() => { window.__cb.length = 0; });
+const c0 = cpuT(), w0 = Date.now();
+const res = await p.evaluate((sec) => new Promise(r => { const ts = []; let last = performance.now(); const g = window.__game; let calls = 0, tris = 0, n = 0;
+  const f = (t) => { ts.push(t - last); last = t; const i = g.renderer.info.render; calls += i.calls; tris += i.triangles; n++; g.renderer.info.reset(); if (ts.length && t - ts.start > sec * 1000) { r({ ts, calls: calls / n, tris: tris / n, heap: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : null, kmh: g.player.speed * 3.6, tier: { reduced: !!g.S } }); } else requestAnimationFrame(f); };
+  g.renderer.info.autoReset = false; g.renderer.info.reset(); ts.start = performance.now(); requestAnimationFrame(f); }), SEC);
+const cpuS = (cpuT() - c0) / 100, wall = (Date.now() - w0) / 1000; const pc1 = procCpu();
+const cb = await p.evaluate(() => window.__cb.slice()); const cbAvg = cb.reduce((a, b) => a + b, 0) / cb.length;
+const ft = res.ts.slice(1).sort((a, b) => a - b), N = ft.length, avg = ft.reduce((a, b) => a + b, 0) / N;
+const p95 = ft[Math.floor(N * 0.95)], low1 = ft.slice(Math.floor(N * 0.99)), low1fps = 1000 / (low1.reduce((a, b) => a + b, 0) / low1.length);
+const out = { Q, CAM, loadS, ...info, frames: N, avgFps: +(1000 / avg).toFixed(2), avgMs: +avg.toFixed(1), p95Ms: +p95.toFixed(1), low1Fps: +low1fps.toFixed(2), drawCalls: Math.round(res.calls), triangles: Math.round(res.tris), jsHeapMB: res.heap && +res.heap.toFixed(0), rssMB: +rss().toFixed(0), cpuCores: +(cpuS / wall).toFixed(2), cpuBrowserProcCores_SwiftShader: +((pc1.other - pc0.other) / 100 / wall).toFixed(2), cpuRendererProcCores: +((pc1.renderer - pc0.renderer) / 100 / wall).toFixed(2), mainThreadFrameMs: +cbAvg.toFixed(1), nproc: execSync('nproc').toString().trim() };
+console.log(JSON.stringify(out));
+await b.close();

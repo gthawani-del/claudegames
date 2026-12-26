@@ -1,0 +1,16 @@
+<!doctype html><html><body style="margin:0"><script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const mode = new URLSearchParams(location.search).get('m') || 'clear';
+const r = new THREE.WebGLRenderer({ antialias: false }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1000); c.position.set(0, 3, 8); c.lookAt(0, 0, 0);
+s.add(new THREE.HemisphereLight(0xbfd8ff, 0x806040, 1), new THREE.DirectionalLight(0xffffff, 2));
+if (mode !== 'clear') {
+  if (mode === 'heavyshadow') { r.shadowMap.enabled = true; s.children[1].castShadow = true; s.children[1].shadow.mapSize.set(2048,2048); s.children[1].position.set(10,20,10); }
+  const M = mode === 'basic' ? THREE.MeshBasicMaterial : mode === 'lambert' ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
+  const seg = mode.startsWith('heavy') ? 500 : 64; const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400, seg, seg), new M({ color: 0xd8b98a })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; s.add(g);
+  const box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new M({ color: 0xaa2222 }), 200);
+  const m = new THREE.Matrix4(); for (let i = 0; i < 200; i++) { m.setPosition((i % 20 - 10) * 3, 0.5, -Math.floor(i / 20) * 3); box.setMatrixAt(i, m); } box.castShadow = true; s.add(box);
+}
+window.__fps = new Promise(res => { const ts = []; let last = performance.now(); const f = (t) => { ts.push(t - last); last = t; r.render(s, c); if (ts.length < 80) requestAnimationFrame(f); else { const a = ts.slice(5); res(1000 / (a.reduce((x, y) => x + y, 0) / a.length)); } }; requestAnimationFrame(f); });
+</script></body></html>
