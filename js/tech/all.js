@@ -1,4 +1,9 @@
 // Imports every technique module so it registers itself. Order matters only for shader patches that chain.
+// Phase 5 optimisations (image-neutral)
+import './sky_last.js';
+import './sea_mask.js';
+import './lite_terrain.js';
+import './blob_shadows.js';
 // group A_terrain
 import './lightmap.js';
 import './triplanar.js';

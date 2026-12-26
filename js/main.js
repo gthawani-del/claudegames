@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { loadTruckGLBs } from './truckglb.js';
 import { selectTech, postExt } from './tech/index.js';
+import { PROFILE } from './profiles.js';
 import './tech/all.js';
 import {
   buildTrack, buildHeightfield, makeGround, setErosion, makeTerrainMaterial, buildTerrainMesh, buildOuterTerrain, bakeShadow, naturalHeight,
@@ -41,6 +42,7 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ ...S }));
 
 function pickTier(q) {
+  if (PROFILE) return { high: PROFILE.high, profile: PROFILE.key };
   if (q === 'low') return { high: false };
   if (q === 'high') return { high: true };
   return { high: !isTouch && (navigator.hardwareConcurrency || 4) >= 6 };
@@ -54,7 +56,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 function applyTier() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, tier.high ? (tier.reduced ? 1.25 : 2) : 1));
+  renderer.setPixelRatio(PROFILE ? PROFILE.scale : Math.min(devicePixelRatio, tier.high ? (tier.reduced ? 1.25 : 2) : 1));
   resize();
 }
 const scene = new THREE.Scene();
@@ -86,7 +88,8 @@ const TX = { THREE, renderer, scene, camera, shared, W, store, cars, get tier() 
 const techCall = (fn, ...a) => { for (const m of TECH) if (m[fn]) { try { m[fn](TX, ...a); } catch (e) { console.error('[tech ' + m.id + '] ' + fn, e); } } };
 
 async function build() {
-  TECH = selectTech(tier.high); W.tech = TECH.map(m => m.id);
+  TECH = selectTech(tier.high); W.tech = TECH.map(m => m.id); W.profile = PROFILE;
+  if (PROFILE && !PROFILE.shadows) renderer.shadowMap.enabled = false;
   techCall('early');
   await Promise.race([Promise.all([document.fonts.load('900 40px "Archivo Black"'), document.fonts.load('700 40px "Noto Naskh Arabic"', 'سفينة')]), new Promise(r => setTimeout(r, 2500))]).catch(() => { });
   await tick(8, 'Laying out the course…');
@@ -108,7 +111,7 @@ async function build() {
   post = new Post(renderer, scene, camera, tier.high, postExt(TECH)); TX.post = post; TX.tex = tex; TX.hf = hf; TX.track = track; TX.ground = ground;
   if (tier.high) ripples = new Ripples(renderer);
   terrainMat = makeTerrainMaterial(shared, tex, { pom: tier.high });
-  terrain = buildTerrainMesh(hf, track, terrainMat, tier.high ? 1 : 2); scene.add(terrain);
+  terrain = buildTerrainMesh(hf, track, terrainMat, PROFILE ? PROFILE.terrainStride : (tier.high ? 1 : 2)); scene.add(terrain);
   if (tier.high) { W.reflTerrain = buildTerrainMesh(hf, track, terrainMat, 4); W.reflTerrain.layers.set(4); scene.add(W.reflTerrain); }
   outer = buildOuterTerrain(terrainMat); scene.add(outer);
   sea = makeSea(skyU, shared, tex, ripples); scene.add(sea);
@@ -143,7 +146,7 @@ async function build() {
     scene.add(model.root);
     cars.push(new Vehicle(spec, model, W, false));
   }
-  fx = new Particles(scene, tier.high ? 3200 : 1400, { soft: tier.high, depth: post.rt.depthTexture, noise: W.tex.water, uTime: shared.uTime });
+  fx = new Particles(scene, PROFILE ? PROFILE.particles : (tier.high ? 3200 : 1400), { soft: tier.high, depth: post.rt.depthTexture, noise: W.tex.water, uTime: shared.uTime });
   post.registerCars(cars.map(c => c.model.root));
   if (tier.high) {
     cubeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -535,6 +538,7 @@ function draw() {
   fx.uniforms.uSunV.value.copy(v); fx.uniforms.uNear.value = camera.near; fx.uniforms.uFar.value = camera.far;
   if (post.dustRT) fx.uniforms.uRes.value.set(post.dustRT.width, post.dustRT.height);
   const full = tier.high && !tier.reduced;
+  if (PROFILE && !PROFILE.post) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
   post.render({ time: G.t, haze: W.haze, god: full ? W.god : 0, mb: full && G.mode !== 'menu' ? 0.65 : 0, sunDir: W.sunDir, sunCol: sun.color });
 }
 function setupCSM(m) {

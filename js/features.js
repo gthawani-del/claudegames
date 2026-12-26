@@ -6,6 +6,7 @@
 const q = new URLSearchParams(location.search);
 const list = k => new Set((q.get(k) || '').split(',').map(s => s.trim()).filter(Boolean));
 const ON = list('fx'), OFF = list('nofx'), ALL = q.get('fxall');
+import { PROFILE } from './profiles.js';
 let stored = {}; try { stored = JSON.parse(localStorage.getItem('safina.fx') || '{}') || {}; } catch { stored = {}; }
 export function enabled(mod, high) {
   const id = mod.id;
@@ -13,6 +14,7 @@ export function enabled(mod, high) {
   if (ON.has(id)) return true;
   if (ALL === '0') return false;
   if (ALL === '1') return true;
+  if (PROFILE && id in PROFILE.fx) return PROFILE.fx[id];
   if (id in stored) return !!stored[id];
   return !!(high ? mod.defaults.high : mod.defaults.low);
 }
