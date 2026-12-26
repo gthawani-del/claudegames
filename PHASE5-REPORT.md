@@ -4,6 +4,8 @@ Branch: `dev` (not main, not published). Commits 009b056 and ab8a628 on top of P
 
 ## Verdict
 
+> Update in Phase 6: CPU Balanced below was measured with cascaded shadow maps on, which its sand shader did not receive. It now uses blob shadows: 4.99 FPS chase, 3.38 cockpit (`tools/bench_phase6_balanced.jsonl`).
+
 **The 25–30 FPS target at 720p is not met.** The best CPU profile, CPU Performance, runs at **14.9 FPS on the chase camera and 13.2 FPS in the cockpit**: 1280×720 output, rendered internally at 0.4 resolution (512×288), in SwiftShader on 4 vCPU (Xeon 2.3 GHz). That is about 13× the Phase 1 baseline (1.14 FPS). The rest of the gap is a fixed cost of about 25 ms per frame that remains even with every 3D object hidden, plus pixel shading that scales with resolution.
 
 ## How it was measured

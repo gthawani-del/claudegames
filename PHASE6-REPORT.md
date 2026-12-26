@@ -37,7 +37,7 @@ Two effects to keep in mind when watching the real-time clips:
 
 ## Before and after
 
-`footage/phase6/before_after.jpg`: the original build (baseline-v1, Phone tier) next to CPU Performance, Balanced and Cinematic, at race time 12 s (chase) and 40 s (chase and cockpit), same seed and same AI inputs.
+`footage/phase6/before_after.jpg`: the original build (baseline-v1, Phone tier) next to CPU Performance, Balanced and Cinematic, at race time 12 s (chase) and 40 s (chase and cockpit). The race is simulated the same way in each build, but rival positions can differ slightly (Cinematic at 40 s).
 
 What it shows:
 - The Blender trucks (Phase 2) replace the code-built ones in all three profiles.
