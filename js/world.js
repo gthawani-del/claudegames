@@ -140,6 +140,10 @@ export function buildTrack() {
 
 // ---------- Heightfield ----------
 export const TERRAIN = { SIZE: 1500, N: 440 };
+// Offline erosion (tools/erosion/erode.py): a baked height change on the same 441 x 441 vertex grid,
+// added to the noise dunes outside the track corridor. null = erosion off (the baseline terrain).
+let EROSION = null;
+export function setErosion(e) { EROSION = e; }
 TERRAIN.HALF = TERRAIN.SIZE / 2; TERRAIN.CELL = TERRAIN.SIZE / TERRAIN.N;
 
 export function buildHeightfield(track) {
@@ -155,6 +159,7 @@ export function buildHeightfield(track) {
   for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
     const x = -HALF + i * CELL, z = -HALF + j * CELL, k = j * V + i;
     let h = naturalHeight(x, z);
+    if (EROSION && EROSION.V === V) h += EROSION.D[k];
     const cx = Math.floor((x + HALF) / HC), cz = Math.floor((z + HALF) / HC);
     let best = 1e9, bi = -1;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {

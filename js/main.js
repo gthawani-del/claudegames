@@ -11,7 +11,7 @@
    Device target: desktop browser at High, mid-range Android at Phone quality. */
 import * as THREE from 'three';
 import {
-  buildTrack, buildHeightfield, makeGround, makeTerrainMaterial, buildTerrainMesh, buildOuterTerrain, bakeShadow, naturalHeight,
+  buildTrack, buildHeightfield, makeGround, setErosion, makeTerrainMaterial, buildTerrainMesh, buildOuterTerrain, bakeShadow, naturalHeight,
   makeSky, makeSea, makeSkyUniforms, SUN_PRESETS, sunVector, buildProps, mulberry32, SKY_GLSL,
 } from './world.js';
 import { TRUCKS, buildTruck, drawGauge, WHEEL_R } from './trucks.js';
@@ -83,6 +83,10 @@ async function build() {
   await tick(8, 'Laying out the course…');
   track = buildTrack();
   await tick(18, 'Shaping the dunes…');
+  // baked erosion is on unless the page is opened with ?erosion=0 or the setting is stored as off
+  if (!/[?&]erosion=0/.test(location.search) && store.get('erosion', true)) {
+    try { const r = await fetch('assets/terrain/erosion_delta_441.i16'); if (r.ok) { const a = new Int16Array(await r.arrayBuffer()); if (a.length === 441 * 441) { setErosion({ V: 441, D: Float32Array.from(a, v => v / 100) }); W.erosion = true; } } } catch (e) { }
+  }
   hf = buildHeightfield(track);
   ground = makeGround(hf);
   W.track = track; W.ground = ground;

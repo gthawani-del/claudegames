@@ -1,0 +1,1 @@
+{"grid": "751x751 at 2 m", "hydraulic_s": 35.5, "thermal_s": 14.5, "mass_change_m3": 91.9, "max_cut_m": 4.9, "max_fill_m": 4.83, "mean_abs_change_m": 0.161, "cells_changed_over_10cm_pct": 41.8, "slope_p99_before_deg": 51.3, "slope_p99_after_deg": 34.0, "slope_max_before_deg": 69.3, "slope_max_after_deg": 34.1, "cells_over_34deg_before_pct": 6.4, "cells_over_34deg_after_pct": 0.0}
