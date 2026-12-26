@@ -118,9 +118,10 @@ def build_tight_piece(human, rig, bone_names, offset, name, color, rough=.8, thr
     return o
 
 
-def dress(rig, parts_dir, human=None):
+def dress(rig, parts_dir, human=None, face_covering=True):
     """rig: the MPFB armature (already posed/updated). human: the body mesh, to hide the hands under
-    the gloves. Returns the list of costume objects added."""
+    the gloves. face_covering: build the headgear + gamcha mask too -- the fight-gear state; set
+    False for a bare-face shot. Returns the list of costume objects added."""
     added = []
     if human is not None:
         hide_hands(human)
@@ -128,15 +129,16 @@ def dress(rig, parts_dir, human=None):
     head_pb = rig.pose.bones["Head"]
     head_world = rig.matrix_world @ ((head_pb.head + head_pb.tail) * 0.5)
 
-    headgear = mesh_from_ply("Headgear", os.path.join(parts_dir, "headgear.ply"))
-    headgear.data.materials.append(vcol_material("headgear_mat", rough=.55))
-    on_bone(headgear, rig, "Head", Matrix.Translation(head_world))
-    added.append(headgear)
+    if face_covering:
+        headgear = mesh_from_ply("Headgear", os.path.join(parts_dir, "headgear.ply"))
+        headgear.data.materials.append(vcol_material("headgear_mat", rough=.55))
+        on_bone(headgear, rig, "Head", Matrix.Translation(head_world))
+        added.append(headgear)
 
-    mask = mesh_from_ply("GamchaMask", os.path.join(parts_dir, "gamcha_mask.ply"))
-    mask.data.materials.append(vcol_material("mask_mat", rough=.85))
-    on_bone(mask, rig, "Head", Matrix.Translation(head_world))
-    added.append(mask)
+        mask = mesh_from_ply("GamchaMask", os.path.join(parts_dir, "gamcha_mask.ply"))
+        mask.data.materials.append(vcol_material("mask_mat", rough=.85))
+        on_bone(mask, rig, "Head", Matrix.Translation(head_world))
+        added.append(mask)
 
     for side, mirror in (("Left", False), ("Right", True)):
         pb = rig.pose.bones[side + "Hand"]

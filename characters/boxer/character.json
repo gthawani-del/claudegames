@@ -4,6 +4,16 @@
   "style": "stylised",
   "emotion_from": "eyes",
   "hidden_by": ["headgear", "gamcha over the mouth"],
+  "face": {
+    "plan": "bare, removable mask/headgear",
+    "note": "Approved 2026-12-26 by the project owner: face shows fully outside fight gear. Original MPFB face styled by the owner's reference photo (build/era/mustache) -- not a reconstruction of that person's face, per this manual's own rule against copying a real person's identity.",
+    "skin": "young_asian_male.mhmat",
+    "hair": "short01.mhclo",
+    "eyebrows": "eyebrow002.mhclo",
+    "eyelashes": "eyelashes01.mhclo",
+    "eyes": "high-poly.mhclo",
+    "mustache": true
+  },
   "body": { "gender": 1.0, "age": 0.5, "muscle": 0.85, "weight": 0.45, "proportions": 0.7, "height": 0.6,
             "african": 0.2, "asian": 0.55, "caucasian": 0.25 },
   "rig": "cmu_mb",
