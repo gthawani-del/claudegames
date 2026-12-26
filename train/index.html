@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tram to the Station — London Night</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Segoe UI',Arial,sans-serif;}
+  canvas{display:block;}
+  #letterbox-top,#letterbox-bottom{position:fixed;left:0;right:0;height:8vh;background:#000;z-index:5;pointer-events:none;}
+  #letterbox-top{top:0;} #letterbox-bottom{bottom:0;}
+  #hud{position:fixed;left:14px;bottom:10vh;z-index:10;color:#dfe6ee;font-size:12px;background:rgba(10,12,16,0.55);
+       border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px 14px;backdrop-filter:blur(6px);width:260px;}
+  #hud h1{font-size:13px;margin:0 0 8px 0;letter-spacing:.04em;color:#f2d9a0;font-weight:600;}
+  #hud label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;color:#b9c3cf;}
+  #hud input[type=range]{width:130px;}
+  #hud .row{display:flex;gap:6px;margin-top:8px;}
+  button{background:#1c222b;color:#e7ecf1;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:6px 10px;
+         font-size:11px;cursor:pointer;flex:1;}
+  button:hover{background:#2a323e;}
+  button.active{background:#4a6fa5;border-color:#6e93cc;}
+  #credit{position:fixed;right:14px;bottom:10vh;z-index:10;color:#7c8794;font-size:11px;text-align:right;
+          background:rgba(10,12,16,0.4);padding:6px 10px;border-radius:8px;}
+  #loading{position:fixed;inset:0;background:#05070a;color:#cfd8e3;display:flex;align-items:center;justify-content:center;
+           font-size:14px;letter-spacing:.08em;z-index:50;}
+</style>
+</head>
+<body>
+<div id="loading">BUILDING LONDON&hellip;</div>
+<div id="letterbox-top"></div>
+<div id="letterbox-bottom"></div>
+<div id="hud">
+  <h1>TRAM 42 — CITY TERMINUS</h1>
+  <label>Rain <input id="rain" type="range" min="0" max="1" step="0.01" value="0.65"></label>
+  <label>Exposure <input id="exposure" type="range" min="0.4" max="1.8" step="0.01" value="1.05"></label>
+  <label>Motion blur <input id="blur" type="range" min="0" max="0.9" step="0.01" value="0.55"></label>
+  <label>Speed <input id="speed" type="range" min="0" max="2" step="0.01" value="1"></label>
+  <div class="row">
+    <button id="btnPause">Pause</button>
+    <button id="btnOrbit">Free orbit</button>
+  </div>
+</div>
+<div id="credit">Three.js · fully procedural · no textures/models loaded</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+<script type="module">
+/* =======================================================================
+   BRIEF
+   Subject: a London tram (bo-bo articulated streetcar, ~2.4m wide, 32m
+   long, steel body, large glass windscreen, roof pantograph, LED head/tail
+   lamps) rolling into a canopied terminus platform at night in heavy rain.
+   Environment: wet asphalt street with tram rails, a row of Victorian
+   brick terraces (GPU-instanced) receding into fog, cast-iron street lamps
+   (instanced, emissive), a station canopy with instanced ribs and bulbs.
+   Effects: rain particles, puddle planar reflection, volumetric lamp
+   shafts (additive cones + a soft god-ray post pass), motion-streak blur,
+   filmic colour grade with grain + vignette + letterbox.
+   Camera: a 3-shot scripted dolly (wide approach / low trackside pass /
+   platform-level arrival) driven by one master clock t, with free-orbit
+   toggle. Loop length 46s.
+   ======================================================================= */
+
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { AfterimagePass } from "three/addons/postprocessing/AfterimagePass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { Reflector } from "three/addons/objects/Reflector.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+/* ---------------------------------------------------------------------
+   RNG — seeded, deterministic
+--------------------------------------------------------------------- */
+function mulberry32(seed){
+  return function(){
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(90210);
+
+/* ---------------------------------------------------------------------
+   CLOCK / TIMELINE
+--------------------------------------------------------------------- */
+const LOOP = 46; // seconds
+const state = { elapsed: 0, paused: false, orbit: false, speedMul: 1 };
+
+/* ---------------------------------------------------------------------
+   TIMELINE — camera shots driven purely by t (lerp curves, eased)
+   Defined early so geometry placed below can be cleared of the paths.
+--------------------------------------------------------------------- */
+const shot1 = {
+  from: 0, to: 15,
+  posA: new THREE.Vector3(10, 3.4, 26), posB: new THREE.Vector3(7.5, 3.0, 4),
+  tgtA: new THREE.Vector3(0, 1.8, 15), tgtB: new THREE.Vector3(0, 1.6, -6),
+};
+const shot2 = {
+  from: 15, to: 30,
+  posA: new THREE.Vector3(-2.1, 1.1, 10), posB: new THREE.Vector3(-2.1, 1.1, -12),
+  tgtA: new THREE.Vector3(0, 1.4, 4), tgtB: new THREE.Vector3(0, 1.4, -20),
+};
+const shot3 = {
+  from: 30, to: 46,
+  posA: new THREE.Vector3(5.2, 2.2, -22), posB: new THREE.Vector3(6.4, 2.6, -40),
+  tgtA: new THREE.Vector3(0, 1.6, -28), tgtB: new THREE.Vector3(0, 1.5, -46),
+};
+function ease(x){ return x*x*(3 - 2*x); }
+function shotSample(shot, t){
+  const local = THREE.MathUtils.clamp((t - shot.from) / (shot.to - shot.from), 0, 1);
+  const e = ease(local);
+  const pos = shot.posA.clone().lerp(shot.posB, e);
+  const tgt = shot.tgtA.clone().lerp(shot.tgtB, e);
+  pos.y += Math.sin(t * 1.7) * 0.02; // tiny handheld noise, seeded by t not RNG
+  return { pos, tgt };
+}
+function cameraForTime(t){
+  if (t < 15) return shotSample(shot1, t);
+  if (t < 30) return shotSample(shot2, t);
+  return shotSample(shot3, t);
+}
+
+// sample every shot's camera path densely, for clearance checks below
+const CAMERA_PATH_SAMPLES = [];
+for (let t = 0; t <= 46; t += 0.5) CAMERA_PATH_SAMPLES.push(cameraForTime(t).pos);
+function distToCameraPath(x, z){
+  let best = Infinity;
+  for (const p of CAMERA_PATH_SAMPLES){
+    const dx = p.x - x, dz = p.z - z;
+    const d = Math.sqrt(dx*dx + dz*dz);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/* ---------------------------------------------------------------------
+   RENDERER / SCENE / CAMERA
+--------------------------------------------------------------------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0a0d12, 0.016);
+scene.background = new THREE.Color(0x05070a);
+
+// procedural IBL — a lit "room" of boxes, generated in code (no texture files),
+// gives PBR metal something to reflect instead of going pure black
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 400);
+camera.position.set(0, 3, 20);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enabled = false;
+controls.minDistance = 4;
+controls.maxDistance = 60;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.target.set(0, 1.6, -4);
+
+/* ---------------------------------------------------------------------
+   LIGHTS
+--------------------------------------------------------------------- */
+const hemi = new THREE.HemisphereLight(0x3d5478, 0x120e0a, 0.85);
+scene.add(hemi);
+
+const moon = new THREE.DirectionalLight(0x9db3d6, 0.9);
+moon.position.set(-18, 26, -10);
+moon.castShadow = true;
+moon.shadow.mapSize.set(2048, 2048);
+moon.shadow.camera.near = 1;
+moon.shadow.camera.far = 70;
+moon.shadow.camera.left = -22;
+moon.shadow.camera.right = 22;
+moon.shadow.camera.top = 22;
+moon.shadow.camera.bottom = -22;
+moon.shadow.bias = -0.0015;
+scene.add(moon);
+scene.add(moon.target);
+
+/* ---------------------------------------------------------------------
+   TERRAIN — wet street with embedded rails, carved by one height fn
+--------------------------------------------------------------------- */
+const ROAD_LEN = 140, ROAD_WIDTH = 13;
+function groundHeight(x, z){ return Math.sin(x * 0.07 + z * 0.02) * 0.02; }
+
+const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH, ROAD_LEN, 40, 160);
+{
+  const pos = roadGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++){
+    const x = pos.getX(i), y = pos.getY(i);
+    pos.setZ(i, groundHeight(x, y));
+  }
+  roadGeo.computeVertexNormals();
+}
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.42, metalness: 0.05 });
+const road = new THREE.Mesh(roadGeo, roadMat);
+road.rotation.x = -Math.PI / 2;
+road.receiveShadow = true;
+scene.add(road);
+
+// rails — two steel ribbons with PBR steel material
+const railMat = new THREE.MeshStandardMaterial({ color: 0x6b7278, roughness: 0.28, metalness: 0.92 });
+[-0.72, 0.72].forEach(rx => {
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, ROAD_LEN), railMat);
+  rail.position.set(rx, 0.035, 0);
+  rail.castShadow = true; rail.receiveShadow = true;
+  scene.add(rail);
+});
+
+// puddle — planar reflector, "the road becomes a mirror"
+const puddle = new Reflector(new THREE.PlaneGeometry(ROAD_WIDTH * 0.94, ROAD_LEN * 0.94), {
+  color: 0x0c0f13,
+  textureWidth: innerWidth * 0.6,
+  textureHeight: innerHeight * 0.6,
+  clipBias: 0.001,
+});
+puddle.rotation.x = -Math.PI / 2;
+puddle.position.y = 0.012;
+scene.add(puddle);
+// a translucent ripple layer on top so the mirror reads as wet, not glass
+const rippleMat = new THREE.MeshPhysicalMaterial({
+  color: 0x060708, roughness: 0.18, metalness: 0, transparent: true, opacity: 0.35,
+  transmission: 0.2, clearcoat: 1, clearcoatRoughness: 0.15,
+});
+const ripple = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH * 0.94, ROAD_LEN * 0.94), rippleMat);
+ripple.rotation.x = -Math.PI / 2; ripple.position.y = 0.014;
+scene.add(ripple);
+
+// platform
+const platMat = new THREE.MeshStandardMaterial({ color: 0x8a8578, roughness: 0.85, metalness: 0.02 });
+const platform = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.42, 34), platMat);
+platform.position.set(4.6, 0.21, -34);
+platform.castShadow = true; platform.receiveShadow = true;
+scene.add(platform);
+const platEdge = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 34),
+  new THREE.MeshStandardMaterial({ color: 0xffd34d, roughness: 0.6, emissive: 0x3a2800, emissiveIntensity: 0.6 }));
+platEdge.position.set(2.0, 0.43, -34);
+scene.add(platEdge);
+
+/* ---------------------------------------------------------------------
+   PROCEDURAL MATERIALS — canvas-generated brick & panel textures
+--------------------------------------------------------------------- */
+function makeBrickTexture(hue){
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = `hsl(${hue},38%,30%)`; g.fillRect(0,0,256,256);
+  g.strokeStyle = "rgba(20,14,10,0.9)"; g.lineWidth = 2;
+  const bh = 16, bw = 32;
+  for (let y = 0; y < 256; y += bh){
+    const off = (y / bh) % 2 === 0 ? 0 : bw / 2;
+    for (let x = -bw; x < 256 + bw; x += bw){
+      const jitter = (rng() - 0.5) * 8;
+      g.fillStyle = `hsl(${hue + (rng()*10-5)},34%,${28 + jitter}%)`;
+      g.fillRect(x + off, y, bw - 2, bh - 2);
+      g.strokeRect(x + off, y, bw - 2, bh - 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const brickTexA = makeBrickTexture(18);
+const brickTexB = makeBrickTexture(28);
+
+/* ---------------------------------------------------------------------
+   GPU INSTANCING — "a whole street appears"
+   A full terrace row of Victorian buildings, instanced lamps and
+   instanced tram rivets, all from one draw call per geometry.
+--------------------------------------------------------------------- */
+const N_BUILDINGS = 26;
+const buildingGeo = new RoundedBoxGeometry(5.6, 1, 6.5, 2, 0.06);
+buildingGeo.scale(1,1,1);
+const buildingMat = new THREE.MeshStandardMaterial({
+  map: brickTexA, roughness: 0.92, metalness: 0.0,
+});
+const buildings = new THREE.InstancedMesh(buildingGeo, buildingMat, N_BUILDINGS);
+buildings.castShadow = true; buildings.receiveShadow = true;
+const buildingSlots = []; // {x, z, side, h} reused below so windows line up with their wall
+{
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  for (let i = 0; i < N_BUILDINGS; i++){
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = -ROAD_LEN/2 + 10 + (i >> 1) * 11 + (rng()-0.5)*1.2;
+    const h = 3.6 + rng() * 5.2;
+    const depth = 6 + rng() * 2;
+    let bOffset = ROAD_WIDTH/2 + 4.4 + rng()*1.4;
+    while (distToCameraPath(side * bOffset, z) < 4.2) bOffset += 0.8; // camera clearance
+    dummy.position.set(side * bOffset, h/2, z);
+    dummy.scale.set(1, h, depth / 6.5);
+    dummy.rotation.y = side > 0 ? Math.PI : 0;
+    dummy.updateMatrix();
+    buildings.setMatrixAt(i, dummy.matrix);
+    const shade = 0.75 + rng()*0.3;
+    col.setRGB(shade, shade*0.93, shade*0.86);
+    buildings.setColorAt(i, col);
+    buildingSlots.push({ x: side * bOffset, z, side, h });
+  }
+}
+buildings.instanceMatrix.needsUpdate = true;
+scene.add(buildings);
+
+// lit windows on the terraces — thin instanced emissive panes
+const N_WINDOWS = 140;
+const paneGeo = new THREE.PlaneGeometry(0.55, 0.8);
+const paneMat = new THREE.MeshBasicMaterial({ color: 0xffdca0, transparent: true, opacity: 0.9 });
+const panes = new THREE.InstancedMesh(paneGeo, paneMat, N_WINDOWS);
+{
+  const dummy = new THREE.Object3D();
+  let idx = 0;
+  for (let i = 0; i < N_BUILDINGS && idx < N_WINDOWS; i++){
+    const slot = buildingSlots[i];
+    const rows = 2 + Math.floor(rng()*2), cols = 3;
+    for (let r = 0; r < rows && idx < N_WINDOWS; r++){
+      for (let c = 0; c < cols && idx < N_WINDOWS; c++){
+        if (rng() < 0.4 || r*1.5 + 1.4 > slot.h - 0.4) { idx++; continue; } // some windows dark / above roofline
+        dummy.position.set(slot.x + slot.side * 0.02, 1.4 + r*1.5, slot.z - 2 + c*1.8);
+        dummy.rotation.y = slot.side > 0 ? Math.PI : 0;
+        dummy.updateMatrix();
+        panes.setMatrixAt(idx++, dummy.matrix);
+      }
+    }
+  }
+  while (idx < N_WINDOWS){ dummy.position.set(0,-50,0); dummy.updateMatrix(); panes.setMatrixAt(idx++, dummy.matrix); }
+}
+scene.add(panes);
+
+/* -- cast-iron street lamps, instanced poles + instanced emissive globes */
+const N_LAMPS = 14;
+const poleGeo = new THREE.CylinderGeometry(0.05, 0.07, 4.2, 8);
+const poleMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.4, metalness: 0.75 });
+const poles = new THREE.InstancedMesh(poleGeo, poleMat, N_LAMPS);
+poles.castShadow = true;
+const globeGeo = new THREE.SphereGeometry(0.22, 12, 12);
+const globeMat = new THREE.MeshStandardMaterial({
+  color: 0xfff1c4, emissive: 0xffbf5a, emissiveIntensity: 2.6, roughness: 0.3, metalness: 0,
+});
+const globes = new THREE.InstancedMesh(globeGeo, globeMat, N_LAMPS);
+const lampPositions = [];
+{
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < N_LAMPS; i++){
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = -ROAD_LEN/2 + 6 + i * (ROAD_LEN / N_LAMPS);
+    let offset = ROAD_WIDTH/2 + 1.1;
+    let x = side * offset;
+    while (distToCameraPath(x, z) < 2.6){ offset += 0.6; x = side * offset; } // camera clearance
+    lampPositions.push(new THREE.Vector3(x, 4.1, z));
+    dummy.position.set(x, 2.1, z); dummy.updateMatrix();
+    poles.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 4.1, z); dummy.updateMatrix();
+    globes.setMatrixAt(i, dummy.matrix);
+  }
+}
+scene.add(poles, globes);
+
+// a handful of real point lights (cheap subset) so lamps actually light the wet road
+lampPositions.filter((_, i) => i % 3 === 0).forEach(p => {
+  const pl = new THREE.PointLight(0xffb35a, 6, 11, 2.2);
+  pl.position.copy(p);
+  scene.add(pl);
+});
+
+/* -- volumetric light shafts — additive cones under each lamp,
+      "the air becomes visible" in the rain */
+const shaftMat = new THREE.MeshBasicMaterial({
+  color: 0xffd79a, transparent: true, opacity: 0.05,
+  blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide,
+});
+const shaftGeo = new THREE.ConeGeometry(1.2, 3.6, 20, 1, false);
+const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, N_LAMPS);
+{
+  const dummy = new THREE.Object3D();
+  lampPositions.forEach((p, i) => {
+    dummy.position.set(p.x, p.y - 2.0, p.z);
+    dummy.rotation.x = Math.PI;
+    dummy.updateMatrix();
+    shafts.setMatrixAt(i, dummy.matrix);
+  });
+}
+scene.add(shafts);
+
+/* ---------------------------------------------------------------------
+   STATION CANOPY — procedural modelling with instanced ribs
+--------------------------------------------------------------------- */
+const canopyGroup = new THREE.Group();
+canopyGroup.position.set(4.6, 0, -34);
+const roofMat = new THREE.MeshStandardMaterial({ color: 0x23282c, roughness: 0.55, metalness: 0.35 });
+const roof = new THREE.Mesh(new THREE.BoxGeometry(6, 0.12, 34), roofMat);
+roof.position.set(0, 4.3, 0);
+roof.castShadow = true; roof.receiveShadow = true;
+canopyGroup.add(roof);
+
+const ribGeo = new RoundedBoxGeometry(0.14, 0.3, 5.6, 1, 0.03);
+const ribMat = new THREE.MeshStandardMaterial({ color: 0x2c3236, roughness: 0.5, metalness: 0.55 });
+const N_RIBS = 16;
+const ribs = new THREE.InstancedMesh(ribGeo, ribMat, N_RIBS);
+ribs.castShadow = true;
+{
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < N_RIBS; i++){
+    dummy.position.set(0, 4.2, -16 + i * (32 / N_RIBS));
+    dummy.updateMatrix();
+    ribs.setMatrixAt(i, dummy.matrix);
+  }
+}
+canopyGroup.add(ribs);
+
+const colGeo = new THREE.CylinderGeometry(0.12, 0.15, 4.3, 10);
+const colMat = new THREE.MeshStandardMaterial({ color: 0x2a2f33, roughness: 0.4, metalness: 0.7 });
+const N_COLS = 8;
+const cols = new THREE.InstancedMesh(colGeo, colMat, N_COLS);
+cols.castShadow = true; cols.receiveShadow = true;
+{
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < N_COLS; i++){
+    dummy.position.set(2.4, 2.15, -15 + i * (30 / (N_COLS - 1)));
+    dummy.updateMatrix();
+    cols.setMatrixAt(i, dummy.matrix);
+  }
+}
+canopyGroup.add(cols);
+
+// canopy bulbs — warm emissive, instanced
+const bulbGeo = new THREE.SphereGeometry(0.09, 10, 10);
+const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff6dd, emissive: 0xffdf9e, emissiveIntensity: 3.2 });
+const N_BULBS = 16;
+const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, N_BULBS);
+{
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < N_BULBS; i++){
+    dummy.position.set(0, 4.15, -16 + i * (32 / N_BULBS));
+    dummy.updateMatrix();
+    bulbs.setMatrixAt(i, dummy.matrix);
+  }
+}
+canopyGroup.add(bulbs);
+scene.add(canopyGroup);
+const canopyLight = new THREE.PointLight(0xffe0a8, 4, 9, 2);
+canopyLight.position.set(4.6, 3.8, -34);
+scene.add(canopyLight);
+
+/* ---------------------------------------------------------------------
+   THE TRAM — procedural modelling + PBR (plastic turns into steel)
+--------------------------------------------------------------------- */
+const tram = new THREE.Group();
+
+// steel body shell — brushed PBR metal with a lacquer clearcoat
+const bodyMat = new THREE.MeshPhysicalMaterial({
+  color: 0x1f3f63, metalness: 0.75, roughness: 0.32,
+  clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 1.1,
+});
+const skirtMat = new THREE.MeshStandardMaterial({ color: 0x15171a, metalness: 0.6, roughness: 0.5 });
+const glassMat = new THREE.MeshPhysicalMaterial({
+  color: 0x0c2230, metalness: 0.1, roughness: 0.05, transmission: 0.55,
+  transparent: true, opacity: 0.92, ior: 1.45, thickness: 0.2,
+});
+const trimMat = new THREE.MeshStandardMaterial({ color: 0xd8dadd, metalness: 0.85, roughness: 0.22 });
+
+// main articulated car: two boxes joined by a concertina — true scale
+const CAR_LEN = 14.5, CAR_W = 2.65, CAR_H = 2.1;
+function buildCar(len){
+  const g = new THREE.Group();
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(CAR_W, CAR_H, len, 4, 0.16), bodyMat);
+  shell.position.y = CAR_H/2 + 0.55;
+  shell.castShadow = true; shell.receiveShadow = true;
+  g.add(shell);
+
+  const skirt = new THREE.Mesh(new RoundedBoxGeometry(CAR_W + 0.04, 0.5, len - 0.3, 2, 0.08), skirtMat);
+  skirt.position.y = 0.3;
+  skirt.castShadow = true;
+  g.add(skirt);
+
+  // window band — single glass strip per side (procedural: real face, not a flat box)
+  [-1, 1].forEach(side => {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, len - 1.4), glassMat);
+    band.position.set(side * (CAR_W/2 + 0.02), CAR_H/2 + 0.95, 0);
+    g.add(band);
+    // window mullions
+    const nMull = Math.floor((len - 1.4) / 1.3);
+    for (let i = 0; i <= nMull; i++){
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.98, 0.06), trimMat);
+      m.position.set(side * (CAR_W/2 + 0.02), CAR_H/2 + 0.95, -len/2 + 0.7 + i * 1.3);
+      g.add(m);
+    }
+  });
+
+  // roof line + pantograph base
+  const roofRail = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.2, 0.08, len - 0.6), trimMat);
+  roofRail.position.y = CAR_H + 0.59;
+  g.add(roofRail);
+
+  return g;
+}
+
+const frontCar = buildCar(CAR_LEN);
+frontCar.position.z = CAR_LEN/2 * -1 - 0.9;
+tram.add(frontCar);
+const rearCar = buildCar(CAR_LEN);
+rearCar.position.z = CAR_LEN/2 + 0.9;
+tram.add(rearCar);
+
+// concertina joint between cars — accordion rings via instancing
+const ringGeo = new THREE.TorusGeometry(1.05, 0.05, 6, 16);
+const ringMat = new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 0.7, metalness: 0.3 });
+const N_RINGS = 7;
+const concertina = new THREE.InstancedMesh(ringGeo, ringMat, N_RINGS);
+concertina.castShadow = true;
+{
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < N_RINGS; i++){
+    dummy.position.set(0, CAR_H/2 + 0.55, -0.9 + 1.8 * (i/(N_RINGS-1) - 0.5));
+    dummy.rotation.x = Math.PI/2;
+    dummy.updateMatrix();
+    concertina.setMatrixAt(i, dummy.matrix);
+  }
+}
+tram.add(concertina);
+
+// nose cone — the box gets a real face: raked windscreen, headlamp pods,
+// destination sign, bumper skirt, wipers
+const nose = new THREE.Group();
+nose.position.set(0, 0, -CAR_LEN - 0.9);
+const noseWedge = new THREE.Mesh(new RoundedBoxGeometry(CAR_W, 1.0, 1.3, 3, 0.18), bodyMat);
+noseWedge.position.set(0, CAR_H/2 + 0.55 - 0.45, -0.55);
+noseWedge.rotation.x = -0.28;
+noseWedge.castShadow = true;
+nose.add(noseWedge);
+
+const windscreen = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.5, 0.9, 0.06), glassMat);
+windscreen.position.set(0, CAR_H/2 + 1.0, -1.15);
+windscreen.rotation.x = -0.34;
+nose.add(windscreen);
+
+const destSign = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.26, 0.05),
+  new THREE.MeshStandardMaterial({ color: 0x100a02, emissive: 0xff8a1f, emissiveIntensity: 2.0 }));
+destSign.position.set(0, CAR_H/2 + 1.62, -1.22);
+nose.add(destSign);
+
+const bumper = new THREE.Mesh(new RoundedBoxGeometry(CAR_W + 0.08, 0.34, 0.5, 2, 0.1), trimMat);
+bumper.position.set(0, 0.42, -1.25);
+bumper.castShadow = true;
+nose.add(bumper);
+
+// headlamps — emissive pods + real spotlights
+const headlampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 3.5 });
+const headlamps = [];
+[-0.85, 0.85].forEach(sx => {
+  const pod = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), headlampMat);
+  pod.position.set(sx, 0.75, -1.3);
+  nose.add(pod);
+  const spot = new THREE.SpotLight(0xfff3dd, 28, 26, Math.PI/7, 0.45, 1.6);
+  spot.position.set(sx, 0.75, -1.3);
+  spot.castShadow = true;
+  spot.shadow.mapSize.set(1024, 1024);
+  nose.add(spot);
+  const tgt = new THREE.Object3D(); tgt.position.set(sx*0.6, -1, -12);
+  nose.add(tgt); spot.target = tgt;
+  headlamps.push(spot);
+});
+// tail lamps (rear-facing, dim red, for the far end)
+const tailMat = new THREE.MeshStandardMaterial({ color: 0x440000, emissive: 0xff1b1b, emissiveIntensity: 2.2 });
+[-0.85, 0.85].forEach(sx => {
+  const t = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), tailMat);
+  t.position.set(sx, 0.7, CAR_LEN + 1.3);
+  tram.add(t);
+});
+tram.add(nose);
+
+// bolt/rivet trim — instanced small cylinders along both cars (surface detail)
+const rivetGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.02, 6);
+const rivetMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, metalness: 0.6, roughness: 0.5 });
+const N_RIVETS = 90;
+const rivets = new THREE.InstancedMesh(rivetGeo, rivetMat, N_RIVETS);
+{
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < N_RIVETS; i++){
+    const side = i % 2 === 0 ? -1 : 1;
+    const carOffset = i < N_RIVETS/2 ? frontCar.position.z : rearCar.position.z;
+    dummy.position.set(side * (CAR_W/2 + 0.01), 0.75, carOffset + (rng()-0.5) * CAR_LEN * 0.85);
+    dummy.rotation.z = Math.PI/2;
+    dummy.updateMatrix();
+    rivets.setMatrixAt(i, dummy.matrix);
+  }
+}
+tram.add(rivets);
+
+// pantograph — articulated, nested groups so one angle animates it
+const panto = new THREE.Group();
+panto.position.set(0, CAR_H + 0.6, -3);
+const pantoMat = new THREE.MeshStandardMaterial({ color: 0x2e2e30, metalness: 0.8, roughness: 0.3 });
+const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.3), pantoMat);
+panto.add(pBase);
+const armLower = new THREE.Group(); armLower.position.set(0, 0.03, 0);
+const lowerBar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 6), pantoMat);
+lowerBar.position.set(0, 0.55, 0); armLower.add(lowerBar);
+const armUpper = new THREE.Group(); armUpper.position.set(0, 1.1, 0);
+const upperBar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), pantoMat);
+upperBar.position.set(0, 0.45, 0); armUpper.add(upperBar);
+const pantoHead = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.12), pantoMat);
+pantoHead.position.set(0, 0.92, 0); armUpper.add(pantoHead);
+armLower.add(armUpper);
+panto.add(armLower);
+tram.add(panto);
+
+// bogies + wheels — real rolling kinematics, no slip
+const N_BOGIES = 4, WHEEL_R = 0.42;
+const bogies = [];
+const wheelGeo = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.16, 20);
+const wheelMat = new THREE.MeshStandardMaterial({ color: 0x19191b, metalness: 0.5, roughness: 0.6 });
+for (let b = 0; b < N_BOGIES; b++){
+  const bogie = new THREE.Group();
+  const frameOf = b < 2 ? frontCar.position.z : rearCar.position.z;
+  bogie.position.set(0, WHEEL_R, frameOf + (b % 2 === 0 ? -CAR_LEN*0.28 : CAR_LEN*0.28));
+  const wheelPair = [];
+  [-1, 1].forEach(side => {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.rotation.z = Math.PI/2;
+    w.position.x = side * (CAR_W/2 - 0.12);
+    w.castShadow = true;
+    bogie.add(w);
+    wheelPair.push(w);
+  });
+  tram.add(bogie);
+  bogies.push({ group: bogie, wheels: wheelPair });
+}
+
+tram.position.set(-0.0, 0, 30);
+scene.add(tram);
+
+// headlight glow sprite (reads through fog/rain better than the spot alone)
+const glowMat = new THREE.SpriteMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+const headlightGlow = new THREE.Sprite(glowMat);
+headlightGlow.scale.set(1.4, 1.4, 1);
+headlightGlow.position.set(0, 0.75, -CAR_LEN - 2.2);
+tram.add(headlightGlow);
+
+/* ---------------------------------------------------------------------
+   RAIN — pooled, instanced, deterministic
+--------------------------------------------------------------------- */
+const N_DROPS = 2200;
+const dropGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.55, 3);
+const dropMat = new THREE.MeshBasicMaterial({ color: 0xcfe0ef, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+const rain = new THREE.InstancedMesh(dropGeo, dropMat, N_DROPS);
+rain.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+const rainSeed = new Float32Array(N_DROPS * 3); // x,z,phase
+for (let i = 0; i < N_DROPS; i++){
+  rainSeed[i*3+0] = (rng()-0.5) * 34;
+  rainSeed[i*3+1] = (rng()-0.5) * 140;
+  rainSeed[i*3+2] = rng();
+}
+scene.add(rain);
+
+// splash rings on the puddle — pooled, triggered deterministically by drop phase
+const N_SPLASH = 60;
+const splashGeo = new THREE.RingGeometry(0.02, 0.05, 10);
+const splashMat = new THREE.MeshBasicMaterial({ color: 0xaecbe0, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+const splashes = new THREE.InstancedMesh(splashGeo, splashMat.clone(), N_SPLASH);
+scene.add(splashes);
+const splashSeed = new Float32Array(N_SPLASH * 3);
+for (let i = 0; i < N_SPLASH; i++){
+  splashSeed[i*3+0] = (rng()-0.5) * 14;
+  splashSeed[i*3+1] = (rng()-0.5) * 100;
+  splashSeed[i*3+2] = rng();
+}
+
+/* ---------------------------------------------------------------------
+   TRAM MOTION — distance(t) drives wheel rotation exactly (no-slip)
+--------------------------------------------------------------------- */
+const TRAM_START_Z = 34, TRAM_STOP_Z = -34; // arrives at platform by t=40, dwells
+function tramZAt(t){
+  const tt = THREE.MathUtils.clamp(t / 40, 0, 1);
+  const e = tt < 1 ? 1 - Math.pow(1 - tt, 2.4) : 1; // braking ease-out
+  return THREE.MathUtils.lerp(TRAM_START_Z, TRAM_STOP_Z, e);
+}
+let prevZ = tramZAt(0);
+
+/* ---------------------------------------------------------------------
+   POST — bloom, god-ray-ish additive pass, motion blur accumulation,
+   colour grade + grain + vignette
+--------------------------------------------------------------------- */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.62, 0.5, 0.82);
+composer.addPass(bloomPass);
+
+// motion blur via frame accumulation (feel the speed) — standard afterimage technique
+const motionBlurPass = new AfterimagePass(0.55);
+composer.addPass(motionBlurPass);
+
+// colour grade + grain + vignette — "it becomes a film"
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null }, time: { value: 0 },
+    contrast: { value: 1.12 }, saturation: { value: 1.08 },
+    liftTeal: { value: 0.035 }, gainOrange: { value: 0.045 },
+    vignette: { value: 0.38 }, grain: { value: 0.045 },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float time, contrast, saturation, liftTeal, gainOrange, vignette, grain;
+    varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(41.4, 289.1))) * 43758.5453); }
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      // teal shadows / orange highlights split-tone
+      float lum = dot(c, vec3(0.299,0.587,0.114));
+      c += vec3(-liftTeal*0.4, liftTeal*0.1, liftTeal) * (1.0 - lum);
+      c += vec3(gainOrange, gainOrange*0.55, -gainOrange*0.4) * lum;
+      // contrast
+      c = (c - 0.5) * contrast + 0.5;
+      // saturation
+      float g = dot(c, vec3(0.299,0.587,0.114));
+      c = mix(vec3(g), c, saturation);
+      // vignette
+      vec2 d = vUv - 0.5;
+      float vig = 1.0 - smoothstep(0.35, 0.9, length(d)) * vignette;
+      c *= vig;
+      // film grain
+      float n = (hash(vUv * vec2(1920.0,1080.0) + time) - 0.5) * grain;
+      c += n;
+      gl_FragColor = vec4(clamp(c,0.0,1.0), 1.0);
+    }`,
+};
+const gradePass = new ShaderPass(GradeShader);
+composer.addPass(gradePass);
+composer.addPass(new OutputPass());
+
+/* ---------------------------------------------------------------------
+   AUDIO — synthesised rain bed + steel rumble + bell
+--------------------------------------------------------------------- */
+let audioCtx = null, rumbleGain = null, rainGain = null;
+function initAudio(){
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const master = audioCtx.createGain(); master.gain.value = 0.35; master.connect(audioCtx.destination);
+
+  // rain: filtered noise bed
+  const bufSize = audioCtx.sampleRate * 2;
+  const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  let seed = 7;
+  const r2 = mulberry32(seed);
+  for (let i = 0; i < bufSize; i++) data[i] = (r2() * 2 - 1) * 0.6;
+  const noise = audioCtx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+  const hp = audioCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1200;
+  rainGain = audioCtx.createGain(); rainGain.gain.value = 0.22;
+  noise.connect(hp); hp.connect(rainGain); rainGain.connect(master); noise.start();
+
+  // steel rumble: detuned saws through lowpass, level tied to speed
+  const osc1 = audioCtx.createOscillator(); osc1.type = "sawtooth"; osc1.frequency.value = 55;
+  const osc2 = audioCtx.createOscillator(); osc2.type = "sawtooth"; osc2.frequency.value = 55 * 1.01;
+  const lp = audioCtx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 220;
+  rumbleGain = audioCtx.createGain(); rumbleGain.gain.value = 0.0;
+  osc1.connect(lp); osc2.connect(lp); lp.connect(rumbleGain); rumbleGain.connect(master);
+  osc1.start(); osc2.start();
+}
+addEventListener("pointerdown", initAudio, { once: true });
+addEventListener("keydown", initAudio, { once: true });
+
+/* ---------------------------------------------------------------------
+   UI
+--------------------------------------------------------------------- */
+document.getElementById("loading").style.display = "none";
+const ui = {
+  rain: document.getElementById("rain"),
+  exposure: document.getElementById("exposure"),
+  blur: document.getElementById("blur"),
+  speed: document.getElementById("speed"),
+  pause: document.getElementById("btnPause"),
+  orbit: document.getElementById("btnOrbit"),
+};
+ui.exposure.addEventListener("input", () => renderer.toneMappingExposure = parseFloat(ui.exposure.value));
+ui.blur.addEventListener("input", () => motionBlurPass.uniforms["damp"].value = parseFloat(ui.blur.value));
+ui.speed.addEventListener("input", () => state.speedMul = parseFloat(ui.speed.value));
+ui.pause.addEventListener("click", () => {
+  state.paused = !state.paused;
+  ui.pause.textContent = state.paused ? "Play" : "Pause";
+  ui.pause.classList.toggle("active", state.paused);
+});
+ui.orbit.addEventListener("click", () => {
+  state.orbit = !state.orbit;
+  controls.enabled = state.orbit;
+  ui.orbit.classList.toggle("active", state.orbit);
+  ui.orbit.textContent = state.orbit ? "Cinematic" : "Free orbit";
+});
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------------------------------------------------------------------
+   MAIN LOOP
+--------------------------------------------------------------------- */
+const clock = new THREE.Clock();
+const dummy = new THREE.Object3D();
+
+function updateRain(t, intensity){
+  if (intensity <= 0.001){
+    for (let i = 0; i < N_DROPS; i++){ dummy.position.set(0,-50,0); dummy.updateMatrix(); rain.setMatrixAt(i, dummy.matrix); }
+    rain.instanceMatrix.needsUpdate = true;
+    return;
+  }
+  const fallSpeed = 26;
+  for (let i = 0; i < N_DROPS; i++){
+    const x = rainSeed[i*3+0], z0 = rainSeed[i*3+1], phase = rainSeed[i*3+2];
+    const fallT = (t * fallSpeed * (0.6 + phase*0.4) + phase * 20) % 20;
+    const y = 10 - fallT;
+    if (y < 0 || (rng_static_visibility(i) > intensity)) { dummy.position.set(0,-50,0); }
+    else dummy.position.set(x, y, z0);
+    dummy.rotation.set(0.06, 0, 0.03);
+    dummy.updateMatrix();
+    rain.setMatrixAt(i, dummy.matrix);
+  }
+  rain.instanceMatrix.needsUpdate = true;
+}
+// stable per-drop visibility threshold so the intensity slider doesn't flicker membership
+const dropVisibility = new Float32Array(N_DROPS);
+for (let i = 0; i < N_DROPS; i++) dropVisibility[i] = rng();
+function rng_static_visibility(i){ return dropVisibility[i]; }
+
+function updateSplashes(t, intensity){
+  for (let i = 0; i < N_SPLASH; i++){
+    const x = splashSeed[i*3+0], z0 = splashSeed[i*3+1], phase = splashSeed[i*3+2];
+    const cycle = (t * 1.3 + phase * 7) % 1.0;
+    const visible = intensity > 0.05 && dropVisibility[i % N_DROPS] < intensity;
+    const scale = visible ? THREE.MathUtils.lerp(0.1, 1.0, cycle) : 0.0001;
+    dummy.position.set(x, 0.02, z0);
+    dummy.rotation.set(-Math.PI/2, 0, 0);
+    dummy.scale.set(scale, scale, 1);
+    dummy.updateMatrix();
+    splashes.setMatrixAt(i, dummy.matrix);
+  }
+  splashes.instanceMatrix.needsUpdate = true;
+  splashes.material.opacity = 0.5 * intensity;
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const intensity = parseFloat(ui.rain.value);
+
+  if (!state.paused){
+    state.elapsed += dt * state.speedMul;
+  }
+  const t = state.elapsed % LOOP;
+
+  // --- tram kinematics: distance -> position -> wheel angle (no slip) ---
+  const z = tramZAt(t);
+  tram.position.z = z;
+  const dz = prevZ - z; // positive when moving toward negative z (approaching)
+  prevZ = z;
+  const speed = dz / Math.max(dt, 1e-5);
+  const wheelDelta = dz / WHEEL_R;
+  bogies.forEach(b => b.wheels.forEach(w => w.rotation.x -= wheelDelta));
+
+  // pantograph sway, tied to speed not randomness
+  const sway = Math.sin(t * 3.1) * 0.02 * Math.min(Math.abs(speed), 8) / 8;
+  armLower.rotation.x = -0.5 + sway;
+  armUpper.rotation.x = 0.35 - sway * 1.4;
+
+  // body roll/pitch from speed (braking squat)
+  const decel = THREE.MathUtils.clamp(-( -dz ) * 40, -1, 1);
+  tram.rotation.x = decel * 0.01;
+
+  // headlight flicker-free pulsing glow tied to rain
+  headlightGlow.material.opacity = 0.4 + 0.15 * Math.sin(t * 6.0);
+
+  // --- camera ---
+  if (!state.orbit){
+    const { pos, tgt } = cameraForTime(t);
+    camera.position.copy(pos);
+    camera.lookAt(tgt);
+    controls.target.copy(tgt);
+  } else {
+    controls.update();
+  }
+
+  // --- rain & splashes ---
+  updateRain(t, intensity);
+  updateSplashes(t, intensity);
+  shafts.visible = true;
+  shaftMat.opacity = 0.03 + 0.045 * intensity;
+
+  // --- grade uniforms ---
+  gradePass.uniforms.time.value = t * 13.0;
+
+  // --- audio ---
+  if (audioCtx){
+    const sNorm = THREE.MathUtils.clamp(Math.abs(speed) / 10, 0, 1);
+    rumbleGain.gain.setTargetAtTime(0.05 + sNorm * 0.18, audioCtx.currentTime, 0.1);
+    rainGain.gain.setTargetAtTime(0.05 + intensity * 0.25, audioCtx.currentTime, 0.2);
+  }
+
+  // --- render ---
+  composer.render(dt);
+}
+
+animate();
+</script>
+</body>
+</html>
