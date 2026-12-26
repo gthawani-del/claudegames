@@ -7,22 +7,10 @@
   const V3 = THREE.Vector3;
   const ms = (v) => (v == null || isNaN(v) ? '–' : v.toFixed(v < 10 ? 2 : 1));
 
-  function gpuName() {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    if (!gl) return null;
-    const e = gl.getExtension('WEBGL_debug_renderer_info');
-    const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-    const lose = gl.getExtension('WEBGL_lose_context');
-    if (lose) lose.loseContext();
-    return n;
-  }
-  const isSoft = (n) => /swiftshader|llvmpipe|software|basic render/i.test(n);
-
   async function boot() {
-    const name = gpuName();
+    const name = DC.gpuName();
     if (name === null) throw new Error('This testbed needs WebGL 2, which this browser does not offer.');
-    const mobile = matchMedia('(pointer: coarse)').matches;
-    const quality = DC.PRESETS[arg.get('q')] ? arg.get('q') : isSoft(name) ? 'cpu' : mobile ? 'phone' : 'high';
+    const quality = DC.PRESETS[arg.get('q')] ? arg.get('q') : DC.tier(name);
     const assets = await DC.load();
     const canvas = $('#view');
     const view = new DC.Renderer(canvas, assets, quality);
@@ -211,7 +199,7 @@
 
     // GPU time where the driver exposes it; software renderers do not
     const gl = view.r.getContext();
-    const ext = isSoft(name) ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    const ext = DC.isSoft(name) ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2');
     const gpu = { ms: null, q: null, busy: false };
     const gpuBegin = () => {
       if (!ext || gpu.busy) return false;
@@ -258,26 +246,7 @@
       drawGraph();
     }
 
-    /* Resolution governor: holds 30 fps on a CPU renderer and 60 (or the display's half rate) elsewhere. */
-    let wait = 0;
-    function govern() {
-      if (!view.dynamicRes || ++wait < 45 || hist.frame.length < 45) return;
-      const f = stat(hist.frame.slice(-40)).avg;
-      const hi = view.quality === 'cpu' ? 34.5 : 19.5;
-      const lo = view.quality === 'cpu' ? 27 : 17.2;
-      let s = view.scale;
-      if (f > hi) s *= Math.max(0.8, Math.sqrt(hi / f) * 0.98);
-      else if (f < lo) s *= 1.05;
-      // the floor is a pixel count on the CPU tier, so a wide desktop window can still reach its frame rate
-      const floor = view.quality === 'cpu' ? Math.min(view.q.min, Math.sqrt(60000 / (view.css[0] * view.css[1]))) : view.q.min;
-      s = Math.min(view.q.max, Math.max(floor, s));
-      if (Math.abs(s - view.scale) > 0.012) {
-        view.scale = s;
-        view.resize();
-      }
-      wait = 0;
-    }
-
+    const govern = DC.governor(view);
     let last = 0;
     function tick(now) {
       requestAnimationFrame(tick);
@@ -295,7 +264,7 @@
       gpuEnd(g);
       push(hist.js, performance.now() - t0);
       if (raw > 0 && raw < 1000) push(hist.frame, raw);
-      govern();
+      govern(raw);
       report(now);
     }
 

@@ -108,7 +108,7 @@ def ik(h, a, b, c, target, pole):
     return rot_between(hb - ha, mid - A), rot_between(hc - hb, end - mid)
 
 
-def build(src, seat, grip, foot):
+def build(src, seat, grip, foot, punch=None):
     """seat: hip-centre point; grip/foot: right-hand and right-ankle targets, in Blender axes (metres)."""
     M = 'macrodetails/'
     h = Human(src, {M + 'asian-male-young': .5, M + 'caucasian-male-young': .5,
@@ -136,15 +136,17 @@ def build(src, seat, grip, foot):
     for s, sx in (('L', 1), ('R', -1)):
         rot['clavicle.' + s] = axis_rot([0, 0, 1], sx * -.10) @ axis_rot([0, 1, 0], sx * -.22) @ rot['spine01']
         h.pose(rot, 0)
-        tg = toM(np.array([grip[0] * -sx, grip[1], grip[2]])) - off
-        a, b = ik(h, 'upperarm01.' + s, 'lowerarm01.' + s, 'wrist.' + s, tg, np.array([sx * .75, -.7, -.35]))
+        hit = s == punch
+        # a punch goes out to the side at shoulder height; otherwise the hand is on the grip
+        tg = toM(np.array([.80 * -sx, .16, 1.36]) if hit else np.array([grip[0] * -sx, grip[1], grip[2]])) - off
+        a, b = ik(h, 'upperarm01.' + s, 'lowerarm01.' + s, 'wrist.' + s, tg, np.array([0, -.9, -.4]) if hit else np.array([sx * .75, -.7, -.35]))
         # roll the forearm so the palms face down on the grips
         rot['upperarm01.' + s] = a
         rot['upperarm02.' + s] = a
         rot['lowerarm01.' + s] = b
         ax = b @ (h.head['wrist.' + s] - h.head['lowerarm01.' + s])
         rot['lowerarm02.' + s] = axis_rot(ax, sx * .5) @ b
-        hand = norm(np.array([-sx * .12, -.30, 1.0]))
+        hand = norm(np.array([sx * 1.0, .02, .25]) if hit else np.array([-sx * .12, -.30, 1.0]))
         cur = h.head['finger3-1.' + s] - h.head['wrist.' + s]
         w = rot_between(b @ cur, hand) @ axis_rot(ax, sx * .55) @ b
         rot['wrist.' + s] = w

@@ -1,0 +1,410 @@
+/* The page around the race: lobby, HUD, touch and keys, cameras, loop. */
+(function () {
+  'use strict';
+  const DC = self.DC;
+  const $ = (q) => document.querySelector(q);
+  const arg = new URLSearchParams(location.search);
+  const V3 = THREE.Vector3;
+  const R = DC.RULES;
+
+  const store = {
+    get(k, d) {
+      try {
+        const v = localStorage.getItem('delivery-challenge.' + k);
+        return v === null ? d : JSON.parse(v);
+      } catch (e) {
+        return d;
+      }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem('delivery-challenge.' + k, JSON.stringify(v));
+      } catch (e) {
+        /* private mode: settings last for this visit only */
+      }
+    },
+  };
+
+  async function boot() {
+    const gpu = DC.gpuName();
+    if (gpu === null) throw new Error('This game needs WebGL 2, which this browser does not offer.');
+    const quality = DC.PRESETS[arg.get('q')] ? arg.get('q') : DC.tier(gpu);
+    const assets = await DC.load();
+    const canvas = $('#view');
+    const view = new DC.RaceView(canvas, assets, quality);
+    const race = new DC.Race(view);
+    const audio = new DC.Audio();
+    const opt = {
+      name: String(store.get('name', 'GILL')).slice(0, 14),
+      brand: Math.min(5, Math.max(0, store.get('brand', 1) | 0)),
+      night: !!store.get('night', true),
+      sound: !!store.get('sound', true),
+      raw: !!store.get('raw', true),
+      cam: store.get('cam', 'chase') === 'first' ? 'first' : 'chase',
+    };
+    const app = (DC.app = { view, race, audio, opt, gpu, mode: 'lobby', paused: false, hold: false });
+    if (arg.get('scale')) {
+      view.dynamicRes = false;
+      view.scale = +arg.get('scale');
+      view.resize();
+    }
+
+    /* ------------------------------------------------------------ setup */
+    const css = (c) => '#' + c.toString(16).padStart(6, '0');
+    DC.BRANDS.forEach((b, i) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.textContent = b.id;
+      el.setAttribute('role', 'radio');
+      el.style.setProperty('--c', css(b.color));
+      el.style.setProperty('--on', [0, 4].includes(i) ? '#1c1403' : '#fff');
+      el.onclick = () => {
+        opt.brand = i;
+        store.set('brand', i);
+        view.dress(i);
+        audio.play('tap');
+        sync();
+      };
+      $('#brands').append(el);
+    });
+    function sync() {
+      $('#name').value = opt.name;
+      document.querySelectorAll('#brands button').forEach((b, i) => b.setAttribute('aria-checked', i === opt.brand));
+      const sw = (id, on, text) => {
+        $(id).setAttribute('aria-checked', on);
+        $(id + ' b').textContent = text;
+      };
+      sw('#night', opt.night, opt.night ? 'Night' : 'Day');
+      sw('#sound', opt.sound, opt.sound ? 'On' : 'Off');
+      sw('#raw', opt.raw, opt.raw ? 'On' : 'Off');
+      const best = +store.get('best', 0);
+      $('#best').textContent = best ? `Best ${best.toFixed(1)} s` : '';
+    }
+    const flip = (key, then) => () => {
+      opt[key] = !opt[key];
+      store.set(key, opt[key]);
+      then();
+      sync();
+    };
+    $('#night').onclick = flip('night', () => view.setPalette(opt.night ? 'monsoon' : 'golden'));
+    $('#sound').onclick = flip('sound', () => {
+      audio.set(opt.sound);
+      audio.start();
+      audio.play('tap');
+    });
+    $('#raw').onclick = flip('raw', () => (race.unfiltered = opt.raw));
+    $('#name').onchange = () => {
+      opt.name = $('#name').value.trim().toUpperCase().slice(0, 14) || 'GILL';
+      store.set('name', opt.name);
+      sync();
+    };
+
+    /* ------------------------------------------------------------ flow */
+    function show(mode) {
+      app.mode = mode;
+      document.body.dataset.mode = mode;
+    }
+    function lobby() {
+      race.grid('lobby', 7);
+      pause(false);
+      $('#result').hidden = true;
+      sync();
+      show('lobby');
+      app.swing = 1;
+    }
+    function start() {
+      if (document.activeElement) document.activeElement.blur();
+      audio.start();
+      release();
+      race.unfiltered = opt.raw;
+      race.grid('race', arg.get('seed') ? +arg.get('seed') : (Math.random() * 1e9) | 0);
+      $('#result').hidden = true;
+      show('race');
+      pause(false);
+      app.swing = Math.max(app.swing, 0.999);
+      toast('GO! BHAGO!', true);
+      audio.play('done');
+      app.shown = {};
+    }
+    function pause(on) {
+      app.paused = on && app.mode === 'race';
+      $('#paused').hidden = !app.paused;
+      if (app.paused) {
+        release();
+        audio.rest();
+        $('#resume').focus({ preventScroll: true });
+      } else audio.wake();
+    }
+    $('#setup').onsubmit = (e) => {
+      e.preventDefault();
+      if (document.activeElement === $('#name')) $('#name').onchange();
+      if (app.mode === 'lobby') start();
+    };
+    // Enter in the name field closes the keyboard; it does not start the race
+    $('#name').onkeydown = (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      e.target.blur();
+    };
+    $('#again').onclick = start;
+    $('#change').onclick = lobby;
+    $('#quit').onclick = lobby;
+    $('#resume').onclick = () => pause(false);
+    $('#pause').onclick = () => pause(true);
+    race.say = (text, good) => toast(text, good);
+    race.sound = (name) => audio.play(name);
+    race.done = (r) => {
+      const best = +store.get('best', 0);
+      const record = !best || r.time < best;
+      if (record) store.set('best', r.time);
+      $('#r-line').textContent = `${opt.name} for ${DC.BRANDS[opt.brand].id}. ` + (record ? 'Your best time yet.' : `Your best is ${best.toFixed(1)} s.`);
+      $('#r-time').textContent = r.time.toFixed(1) + ' s';
+      $('#r-ko').textContent = r.knockdowns;
+      $('#r-chai').textContent = r.chais;
+      show('home');
+      setTimeout(() => {
+        if (app.mode !== 'home') return;
+        $('#result').hidden = false;
+        $('#again').focus({ preventScroll: true });
+      }, 1400);
+    };
+    let toastEl = $('#toast');
+    function toast(text, good) {
+      const el = toastEl.cloneNode(); // a fresh element restarts the animation without a forced layout
+      el.textContent = text;
+      el.className = 'pop' + (good ? '' : ' bad');
+      toastEl.replaceWith(el);
+      toastEl = el;
+    }
+
+    /* ------------------------------------------------------------ input: every button tracks its own finger */
+    const held = { left: new Set(), right: new Set(), brake: new Set(), power: new Set() };
+    const press = (k, id) => {
+      if (app.mode !== 'race' || app.paused) return;
+      held[k].add(id);
+      if (k === 'power') race.hold();
+      apply();
+    };
+    const lift = (k, id) => {
+      if (!held[k].delete(id)) return;
+      if (k === 'power' && !held.power.size) race.release();
+      apply();
+    };
+    const apply = () => {
+      race.input = (held.right.size ? 1 : 0) - (held.left.size ? 1 : 0);
+      race.brake = held.brake.size > 0;
+      for (const k in held) $('#b-' + k).classList.toggle('down', held[k].size > 0);
+    };
+    function release() {
+      for (const k in held) held[k].clear();
+      race.charge = -1; // a pause or a lost window must not throw anything
+      apply();
+    }
+    for (const k in held) {
+      const el = $('#b-' + k);
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (el.setPointerCapture) el.setPointerCapture(e.pointerId);
+        press(k, e.pointerId);
+      });
+      for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, (e) => lift(k, e.pointerId));
+      // sliding from one arrow to the other steers the other way without lifting the thumb
+      if (k === 'left' || k === 'right')
+        el.addEventListener('pointermove', (e) => {
+          if (!held.left.has(e.pointerId) && !held.right.has(e.pointerId)) return;
+          const mid = ($('#b-left').getBoundingClientRect().right + $('#b-right').getBoundingClientRect().left) / 2;
+          const to = e.clientX < mid ? 'left' : 'right';
+          const from = to === 'left' ? 'right' : 'left';
+          if (held[to].has(e.pointerId)) return;
+          held[from].delete(e.pointerId);
+          press(to, e.pointerId);
+        });
+      if (k === 'left' || k === 'right')
+        for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'])
+          el.addEventListener(n, (e) => {
+            lift('left', e.pointerId);
+            lift('right', e.pointerId);
+          });
+    }
+    $('#b-punch').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!app.paused) race.hitOut();
+      e.currentTarget.classList.add('down');
+    });
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('#b-punch').addEventListener(n, (e) => e.currentTarget.classList.remove('down'));
+    addEventListener('contextmenu', (e) => e.target.closest('input') || e.preventDefault());
+    const KEYS = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'brake', ArrowDown: 'brake', Space: 'power' };
+    addEventListener('keydown', (e) => {
+      if (app.mode !== 'race' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.code === 'Escape') return void (e.repeat || pause(!app.paused));
+      if (app.paused) return;
+      if (KEYS[e.code]) e.preventDefault();
+      if (e.repeat) return;
+      if (KEYS[e.code]) press(KEYS[e.code], e.code);
+      if (e.code === 'KeyP') race.hitOut();
+      if (e.code === 'KeyC') store.set('cam', (opt.cam = opt.cam === 'chase' ? 'first' : 'chase'));
+    });
+    addEventListener('keyup', (e) => KEYS[e.code] && lift(KEYS[e.code], e.code));
+    addEventListener('blur', () => pause(true));
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return app.paused || audio.wake();
+      pause(true);
+      audio.rest();
+    });
+
+    /* ------------------------------------------------------------ cameras */
+    const eye = new V3();
+    const at = new V3();
+    const eye2 = new V3();
+    const at2 = new V3();
+    let cx = 0;
+    let fov = 60;
+    let turn = 0.5;
+    app.swing = 1; // 1 = beside the parked scooter, 0 = behind it in the race
+    function placeCamera(dt) {
+      const c = view.camera;
+      const tall = c.aspect < 1;
+      const [W, H] = view.css;
+      const racing = app.mode === 'race';
+      const to = racing ? 0 : 1;
+      app.swing += (to - app.swing) * Math.min(1, dt * (racing ? 3.6 : 2));
+      if (Math.abs(to - app.swing) < 0.002) app.swing = to;
+      const k = app.swing;
+      const fast = Math.max(0, race.speed - 30) / 32;
+      c.near = 0.12;
+      if (racing && opt.cam === 'first') {
+        c.position.set(race.x - race.lean * 0.9, 1.58 + race.bounce, race.z + 0.06);
+        c.near = 0.36; // keeps the rider's own face and collar out of the picture
+        c.up.set(-Math.sin(race.lean * 0.55), Math.cos(race.lean * 0.55), 0);
+        at.set(race.x + race.vx * 0.12, tall ? -0.4 : 0.6, race.z - 9);
+        c.fov = tall ? 74 : 62;
+      } else {
+        cx += (race.x * 0.8 - cx) * (1 - Math.exp(-dt * 7));
+        eye.set(cx, (tall ? 2.9 : 2.55) + race.bounce * 0.3, race.z + (tall ? 5.7 : 5.4) + fast * 0.9);
+        at.set(cx * 0.92, tall ? 0.75 : 1.05, race.z - 9);
+        // the lobby and the finish look at the scooter from the rear quarter
+        turn += dt * 0.12;
+        const a = 0.72 + Math.sin(turn) * 0.32; // bag lettering towards the camera
+        const d = tall ? 5 : 4.6;
+        eye2.set(race.x + Math.sin(a) * d, 1.5, race.z + Math.cos(a) * d);
+        at2.set(race.x, 0.85, race.z);
+        const e = k * k * (3 - 2 * k);
+        c.position.lerpVectors(eye, eye2, e);
+        at.lerp(at2, e);
+        c.up.set(-Math.sin(race.lean * 0.16) * (1 - k), 1, 0).normalize();
+        fov += ((tall ? 62 : 48) + (race.boost > 0 && racing ? 11 : fast * 4) - fov) * Math.min(1, dt * 5);
+        c.fov = fov + ((tall ? 47 : 36) - fov) * e;
+      }
+      c.lookAt(at);
+      // slide the picture so that the panel does not cover the scooter
+      const sheet = app.mode === 'lobby' ? $('#setup') : app.mode === 'home' ? $('#result') : null;
+      if (k > 0 && !(racing && opt.cam === 'first')) {
+        if (sheet && !sheet.hidden) {
+          const b = (app.box =
+            app.box && app.box.w === W && app.box.h === H && app.box.m === app.mode ? app.box : { w: W, h: H, m: app.mode, r: sheet.getBoundingClientRect() })
+            .r;
+          const wide = b.height > H * 0.8 || (W > H && app.mode === 'home');
+          app.off = wide ? [(W - b.left) / 2 / W, 0] : [0, (H - b.top) / 2 / H - 0.055];
+        }
+        const o = app.off || [0, 0];
+        c.setViewOffset(1000, 1000, o[0] * 1000 * k, o[1] * 1000 * k, 1000, 1000);
+      } else if (c.view && c.view.enabled) c.clearViewOffset();
+      c.aspect = view.size[0] / view.size[1];
+      c.updateProjectionMatrix();
+    }
+
+    /* ------------------------------------------------------------ HUD */
+    const map = $('#map').getContext('2d');
+    function drawMap() {
+      const g = map;
+      g.setTransform(2, 0, 0, 2, 0, 0);
+      g.fillStyle = '#2a0f1c';
+      g.fillRect(0, 0, 96, 96);
+      g.fillStyle = '#54404a';
+      g.fillRect(31, 0, 34, 96);
+      g.fillStyle = race.parcel ? '#22c55e' : '#facc15';
+      g.fillRect(46.5, 0, 3, 74);
+      const dot = (x, z, r, c) => {
+        const y = 74 + (z - race.z) * 0.6;
+        if (y < -4 || y > 100) return;
+        g.fillStyle = c;
+        g.beginPath();
+        g.arc(48 + x * 2, y, r, 0, 6.3);
+        g.fill();
+      };
+      view.traffic.forEach((v) => dot(v.x, v.z, v.type === 'bus' ? 4 : 3, '#b9a9a0'));
+      view.chai.forEach((c) => dot(c.x, c.z, 2.6, '#ffbf1f'));
+      view.rivals.forEach((r) => dot(r.x, r.z, 4, r.stun > 0 ? '#7a2b2b' : '#ff4b3a'));
+      dot(race.x, race.z, 5, '#fff');
+    }
+    const put = (id, v) => {
+      if (app.shown[id] !== v) $(id).textContent = app.shown[id] = v;
+    };
+    app.shown = {};
+    function hud() {
+      const left = Math.max(0, Math.round((race.parcel ? R.dropAt : R.parcelAt) - race.dist));
+      put('#g-what', race.parcel ? 'Deliver parcel' : 'Find parcel');
+      put('#g-dist', left + ' m');
+      put('#g-speed', String(Math.round(race.speed * R.kmh)));
+      put('#p-name', DC.POWERUPS[race.power].name);
+      if (app.shown.kind !== race.power) $('#b-power').dataset.kind = app.shown.kind = race.power;
+      const on = race.charge >= 0;
+      if (app.shown.charge !== on) $('#charge').hidden = !(app.shown.charge = on);
+      if (on) $('#charge i').style.transform = `scaleX(${race.charge.toFixed(3)})`;
+      const shake = race.shake > 0;
+      if (app.shown.shake !== shake) document.body.classList.toggle('shake', (app.shown.shake = shake));
+      if (view.frame % 2) drawMap();
+    }
+
+    /* ------------------------------------------------------------ loop */
+    app.frame = (dt) => {
+      if (!app.paused) race.step(dt);
+      race.pose();
+      placeCamera(dt);
+      view.render(race);
+      if (app.mode === 'race') hud();
+      audio.ride(race.speed, race.boost > 0, view.pal.night);
+    };
+    const govern = DC.governor(view);
+    app.times = [];
+    let last = 0;
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const raw = now - last;
+      last = now;
+      if (app.hold) return;
+      app.frame(Math.min(0.05, Math.max(0.001, raw / 1000)));
+      if (app.mode === 'race') app.times.push(raw) > 4000 && app.times.shift();
+      if (!app.paused) govern(raw);
+    }
+    addEventListener('resize', () => {
+      view.resize();
+      app.box = null;
+    });
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      app.hold = true;
+      $('#msg').textContent = 'The graphics context was lost. Reload the page.';
+      $('#msg').hidden = false;
+    });
+
+    audio.on = opt.sound;
+    race.unfiltered = opt.raw;
+    view.setPalette(opt.night ? 'monsoon' : 'golden');
+    view.dress(opt.brand);
+    view.r.compile(view.scene, view.camera); // no shader hitch on the first chai or bomb
+    view.r.compile(view.fx, view.camera);
+    lobby();
+    for (let i = 0; i < 6; i++) app.frame(1 / 60);
+    $('#load').hidden = true;
+    app.ready = true;
+    requestAnimationFrame((t) => ((last = t), tick(t)));
+  }
+
+  boot().catch((e) => {
+    console.error(e);
+    $('#load').hidden = true;
+    $('#msg').textContent = e.message;
+    $('#msg').hidden = false;
+  });
+})();

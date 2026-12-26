@@ -1,6 +1,38 @@
-# Delivery Challenge: 100 m testbed
+# Delivery Challenge
 
-Open `testbed_100m.html` (works from disk). `delivery_kalesh.html` is the original prototype, byte for byte; nothing here uses it.
+`index.html` is the game, `testbed_100m.html` the profiler page for the same street. Both open from disk. `delivery_kalesh.html` is the original prototype, byte for byte; nothing here uses it.
+
+## The game
+
+Rules and numbers come from the prototype (`DC.RULES` in `js/race.js`): 1,150 m, parcel at 420 m, 42 m/s, 62 with chai, punch reach 4.5 m, spin 0.75 s.
+Keys: A/D or arrows steer, S brake, P punch, Space hold and release to throw, C camera, Esc pause. Touch has a button for each except the camera.
+URL: `?seed=5` (same traffic every time), `q=cpu|phone|high`, `scale=0.5`.
+
+Differences from the prototype, all deliberate:
+
+- The kerb stops the scooter at 6.7 m, not 7.5 m, which was on the footpath here.
+- Collision boxes use the real vehicle sizes with the prototype's factors (a bus is 9.6 m long, not 7.2).
+- A crash throws the scooter clear of the vehicle; it used to pass through.
+- Vehicles pick a lane that is free, and keep their distance. Rivals steer round traffic.
+- A rival more than 120 m ahead waits there; it used to jump back to 30 m in plain sight.
+- The rocket homes in on the next rival and the sutli bomb flies in an arc, as the handover describes.
+- Best time is kept on the device.
+
+Files: `js/race.js` (rules, rivals, gates), `js/game.js` (lobby, HUD, input, cameras), `js/audio.js` (synthesised sound), `js/device.js` (quality tier, resolution governor), `game.css`.
+
+Not in yet: new city areas (the 100 m block repeats), pedestrians crossing, signals, Vimal Ki Pichkari, Nimbu Mirchi, Papa Ki Pari.
+
+Measured during real races, SwiftShader on 4 cores, all 14 techniques on, governor on:
+
+| Window | Palette | Average | Worst second | p95 frame |
+| --- | --- | --- | --- | --- |
+| 390×844 | Day | 32.1 fps (18.5 s) | 26.6 | 50 ms |
+| 390×844 | Night | 31.2 fps (17.7 s) | 28.5 | 50 ms |
+| 1280×720 | Day | 27.4 fps (20.6 s) | 16.7 | 50 ms |
+
+About 120k triangles and 330 draw calls a frame at most. Not measured on a mid-range Android phone.
+
+# 100 m testbed
 
 Keys: A/D or drag to steer, W/S speed, C camera, P palette, 1–9 techniques 1–9, Shift+1–5 techniques 10–14, H panel.
 URL: `?p=golden|monsoon`, `q=cpu|phone|high`, `scale=0.5` (fixed resolution), `off=pom,csm`, `bench=1`, `ui=0`.
@@ -70,4 +102,4 @@ The 15k budget and "photorealistic street, detailed scooter and rider" cannot bo
 ## Rebuilding assets
 
 Python 3.13 with `bpy`, `numpy`, `scipy`, `scikit-image`, `Pillow`, `OpenEXR`. Each script in `tools/` states its arguments at the top.
-Order: `signs.js` → `atlas.py`, `textures.py`, `leaf.py` → `sheet.py` → `vehicles.py`, `street.py` → `pack.py`.
+Order: `signs.js` (once for `signs.html`, once for `labels.html`) → `atlas.py`, `textures.py`, `leaf.py` → `sheet.py` → `vehicles.py`, `street.py`, `race.py` → `pack.py`.

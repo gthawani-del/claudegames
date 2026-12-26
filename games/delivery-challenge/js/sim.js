@@ -48,8 +48,8 @@
         [-1.75, 90],
       ];
       this.view.traffic.forEach((v, i) => {
-        v.x = slots[i][0];
-        v.z = this.z - slots[i][1];
+        v.x = slots[i % 6][0];
+        v.z = this.z - slots[i % 6][1];
         v.speed = v.type === 'bus' ? 7.5 : 8.5 + rnd() * 2;
         v.phase = rnd() * 6;
       });
@@ -130,15 +130,23 @@
         }
       }
 
-      // ---- the block repeats every 100 m, so everything steps back together and floats stay small
-      if (this.z < -DC.BLOCK) {
-        this.z += DC.BLOCK;
-        V.traffic.forEach((v) => (v.z += DC.BLOCK));
-        this.puffs.forEach((p) => p.life > 0 && (p.z += DC.BLOCK));
-        V.U.uImp.value.forEach((v) => (v.y += DC.BLOCK));
-        this.wrapped = true;
-      }
+      this.wrap(V.traffic);
+      this.splash();
+      this.smoke(dt);
+    }
 
+    /* the block repeats every 100 m, so everything steps back together and floats stay small */
+    wrap(things) {
+      if (this.z > -DC.BLOCK) return;
+      this.z += DC.BLOCK;
+      things.forEach((v) => (v.z += DC.BLOCK));
+      this.puffs.forEach((p) => p.life > 0 && (p.z += DC.BLOCK));
+      this.view.U.uImp.value.forEach((v) => (v.y += DC.BLOCK));
+      this.wrapped = true;
+    }
+
+    splash() {
+      const V = this.view;
       // ---- technique 7: wheels write impulses into the ring buffer when they cross water
       const wet = V.pal.wet > 0.9 ? 0.2 : 0.42;
       [-0.64, 0.62].forEach((o, i) => {
@@ -148,7 +156,6 @@
         for (let k = 0; k < 2; k++)
           this.puff(this.x + (k ? 0.14 : -0.14), 0.1, this.z + o, (k ? 1 : -1) * 1.1, 1.5, -this.speed * 0.25, 0.1, 0.5, 0.32, 0.5, 2.3);
       });
-      this.smoke(dt);
     }
 
     puff(x, y, z, vx, vy, vz, size, grow, alpha, max, shade) {
@@ -238,7 +245,7 @@
       const P = H.pivots;
       V.U.uTime.value = this.t;
       H.root.position.set(this.x, 0, this.z);
-      H.root.rotation.y = -this.vx * 0.045;
+      H.root.rotation.y = this.yaw == null ? -this.vx * 0.045 : this.yaw;
       H.lean.rotation.z = this.lean;
       H.body.position.y = this.bounce - 0.012;
       H.body.rotation.x = this.pitch;

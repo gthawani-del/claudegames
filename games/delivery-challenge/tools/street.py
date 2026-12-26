@@ -212,7 +212,7 @@ def tree(x, y, h, spread, seed, n):
     c0 = p[2] + np.array([s * spread * .2, 0, h * .25])
     for i in range(n):
         t = tips[r.integers(len(tips))]
-        o = t + r.normal(0, 1, 3) * np.array([.62, .62, .30]) * spread * .30
+        o = t + np.clip(r.normal(0, 1, 3), -1.1, 1.1) * np.array([.62, .62, .30]) * spread * .30
         nrm = (o - c0) / np.array([spread, spread, h * .4]) + r.normal(0, .35, 3) + (0, 0, .45)
         nrm /= np.linalg.norm(nrm)
         u = np.cross(nrm, r.normal(0, 1, 3))

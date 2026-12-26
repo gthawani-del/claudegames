@@ -1,6 +1,14 @@
 // One entry per game, newest first. Each becomes a card on the landing page.
 self.GAMES = [
   {
+    title: 'Delivery Challenge',
+    path: 'games/delivery-challenge/',
+    cover: 'games/delivery-challenge/cover.jpg',
+    alt: 'Two delivery riders side by side on a sunny Mumbai street, with a bus, autos and a parcel pickup banner ahead',
+    about: 'Grab the parcel, dodge the traffic and knock out rival riders with punches, chappals and rockets.',
+    plays: 'Touch or keyboard',
+  },
+  {
     title: 'Surf',
     path: 'games/surf/',
     cover: 'covers/surf.jpg',

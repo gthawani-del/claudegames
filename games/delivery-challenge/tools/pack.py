@@ -81,7 +81,7 @@ def quantise(path):
 out, total = {}, 0
 Q = dict(asphalt_a=84, asphalt_n=80, asphalt_h=70, atlas_a=82, atlas_n=74, atlas_e=74, rider_a=86, rider_n=80, sky_golden=92, sky_monsoon=92)
 SIZE = dict(atlas_n=1024, atlas_e=1024)
-for n in ('asphalt', 'paver', 'plaster', 'brick', 'concrete', 'roadmap', 'atlas', 'rider', 'leaf', 'sky'):
+for n in ('asphalt', 'paver', 'plaster', 'brick', 'concrete', 'roadmap', 'atlas', 'rider', 'leaf', 'sky', 'labels'):
     for s in ('a', 'n', 'h', 'e', 'golden', 'monsoon'):
         try:
             im = Image.open(f'{TEX}/{n}_{s}.png')
@@ -104,7 +104,7 @@ for s in json.load(open(f'{GLB}/signs.json')):
     u0, v0, u1, v1 = s['uv']
     c = em[int((1 - v1) * H):int((1 - v0) * H), int(u0 * W):int(u1 * W)].mean((0, 1))
     out['signs'].append([s['x'], round(s['y'], 2), *s['z'], *(round(float(x), 3) for x in c / max(c.max(), 1e-3))])
-for n in ('hero', 'auto', 'taxi', 'bus', 'street'):
+for n in ('hero', 'punchL', 'punchR', 'race', 'auto', 'taxi', 'bus', 'street'):
     b = quantise(f'{GLB}/{n}.glb')
     open(f'{OUT}/{n}.glb', 'wb').write(b)
     out[n + '.glb'] = base64.b64encode(b).decode()

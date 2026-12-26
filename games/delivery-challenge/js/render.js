@@ -8,8 +8,9 @@
   const BLOCKS = [2, 1, 0, -1, -2]; // block k spans z = k*100 .. (k-1)*100
 
   DC.Renderer = class {
-    constructor(canvas, assets, quality) {
+    constructor(canvas, assets, quality, pool) {
       this.canvas = canvas;
+      this.pool = pool || ['auto', 'taxi', 'auto', 'bus', 'taxi', 'auto'];
       this.assets = assets;
       this.on = {};
       DC.TECHNIQUES.forEach((t) => (this.on[t.id] = true));
@@ -136,6 +137,7 @@
         plaster: { d: { TEXTURED: 1, FACEUV: 1, K_WALL: 1 }, t: ['plasterA', 'plasterN'], flat: 1 },
         concrete: { d: { TEXTURED: 1, FACEUV: 1 }, t: ['concreteA', 'concreteN'], flat: 1 },
         atlas: { d: { TEXTURED: 1, K_ATLAS: 1 }, t: ['atlasA', 'atlasN', 'atlasE'], flat: [0.2, 0.19, 0.18] },
+        label: { d: { TEXTURED: 1, K_LABEL: 1 }, t: ['labels', 'flatN'], flat: [0.5, 0.45, 0.4] },
         cloth: { d: { TEXTURED: 1 }, t: ['riderA', 'riderN'], flat: [0.42, 0.4, 0.38] },
         clothB: { d: { TEXTURED: 1, K_TINT: 1 }, t: ['riderA', 'riderN'], flat: [0.42, 0.4, 0.38] },
         leaf: { d: { TEXTURED: 1, K_LEAF: 1 }, t: ['leafA', 'leafN'], flat: [0.05, 0.1, 0.02], side: THREE.DoubleSide },
@@ -276,29 +278,26 @@
       H.rider.position.copy(pv.rider);
       H.pivots = pv;
       this.brand = [0.95, 0.17, 0.008]; // THWIGGY #f97316, linear
-      for (const p of M.hero) {
-        const parent = p.node === 'main' || p.node === 'proxy' ? H.body : H[p.node.replace(/L$/, '')];
+      for (const p of [...M.hero, ...M.punchL, ...M.punchR]) {
+        if (p.node === 'far') continue; // the whole scooter as one light model, for rivals
+        const arm = (/^punch(.)/.exec(p.node) || [])[1];
+        const parent = arm ? H.rider : p.node === 'main' || p.node === 'proxy' ? H.body : H[p.node.replace(/L$/, '')];
         const proxy = p.node === 'proxy'; // 1.4k triangles that only the shadow cascades see
         const s = this.add(parent, p, p.mat, { tint: this.brand, order: -2, cast: proxy });
         s.proxy = proxy;
+        s.arm = arm;
         s.level = p.node === 'riderL' ? 1 : p.node === 'rider' ? 2 : 0;
         s.rim = p.mat === 'rim' && p.node.startsWith('wheel');
         H.sets.push(s);
       }
-      H.triangles = M.hero.reduce((a, p) => a + (/proxy|L$/.test(p.node) ? 0 : p.tris), 0);
+      this.labels();
+      H.label = this.add(H.rider, this.bagLabel(1), 'label', { order: -2, cast: false });
+      H.triangles = M.hero.reduce((a, p) => a + (/proxy|far|L$/.test(p.node) ? 0 : p.tris), 0);
 
       // traffic pool
       this.traffic = [];
-      const pool = [
-        ['auto', 1.1],
-        ['taxi', 1.75],
-        ['auto', 1.1],
-        ['bus', 3.2],
-        ['taxi', 1.75],
-        ['auto', 1.1],
-      ];
       const L = { auto: [0.62, 2.7, 0.21], taxi: [0.83, 4.0, 0.29], bus: [1.25, 9.6, 0.48] };
-      for (const [type] of pool) {
+      for (const type of this.pool) {
         const g = new THREE.Group();
         const vel = { value: new V3(0, 0, 0.3) };
         this.scene.add(g);
@@ -341,13 +340,13 @@
       const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
       this.dark = { value: 0.6 };
       const blob = this.raw(DC.BLOB, { uDark: this.dark }, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      const mkBlob = (w, l) => {
+      const mkBlob = (this.mkBlob = (w, l) => {
         const m = new THREE.Mesh(flat, blob);
         m.scale.set(w, 1, l);
         m.renderOrder = 0;
         this.fx.add(m);
         return m;
-      };
+      });
       H.blob = mkBlob(0.72, 2.0);
       this.traffic.forEach((v) => (v.blob = mkBlob(v.half * 2.3, (v.front + v.back) * 1.12)));
 
@@ -446,6 +445,9 @@
         this.fx.add(m);
       });
 
+      this.movers = [H.root, ...this.traffic.map((v) => v.g)]; // left out of the reflection probe
+      this.lamps = [{ g: H.body, k: DC.LAMPS.hero }, ...this.traffic.map((v) => ({ g: v.g, k: DC.LAMPS[v.type] }))];
+      this.populate();
       this.lights(quad);
 
       // technique 8
@@ -511,6 +513,30 @@
           colorWrite: false,
         });
       this.depthMat = [null, depth(false), depth(true)];
+    }
+
+    /* the race adds its rivals, gates and pick-ups here */
+    populate() {}
+
+    /* flat panels cut from the lettering sheet, facing the rider behind (+z). Brands are 384 px cells, banners 128 px rows. */
+    labels() {
+      const cut = (w, h, u0, v0, u1, v1) => {
+        const g = new THREE.PlaneGeometry(w, h);
+        g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u1, v0, u0, v1, u1, v1], 2));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(4).fill([Math.SQRT1_2, Math.SQRT1_2, Math.SQRT1_2, 1]).flat(), 4));
+        return g;
+      };
+      const e = 0.004;
+      this.brandGeo = [0, 1, 2, 3, 4, 5].map((i) => {
+        const x = (i % 3) / 3;
+        const y = Math.floor(i / 3) / 3;
+        return cut(0.33, 0.3, x + e, y + e, x + 1 / 3 - e, y + 1 / 3 - e);
+      });
+      this.bannerGeo = [0, 1, 2].map((i) => cut(14.4, 1.6, 0.001, (6 + i) / 9 + 0.001, 0.999, (7 + i) / 9 - 0.001));
+    }
+
+    bagLabel(i) {
+      return { geo: this.brandGeo[i], offset: new V3(0, 0.315, 0.4255), pivot: new V3(0, 0.82, 0.1), scale: 1, tris: 2 };
     }
 
     /* ---------------------------------------------------------------- state */
@@ -705,7 +731,7 @@
       const U = this.U;
       this.probe.position.set(0, U.uProbe.value.y, target.z - 3);
       this.probe.updateMatrixWorld(true);
-      const hidden = [this.hero.root, ...this.traffic.map((v) => v.g)];
+      const hidden = this.movers;
       const vis = hidden.map((g) => g.visible);
       hidden.forEach((g) => (g.visible = false));
       for (const s of this.sets) if (!s.opt.stretch) ((s.keepM = s.mesh.material), (s.mesh.material = s.lite));
@@ -727,8 +753,6 @@
 
     /* techniques 12 and 14: one instanced draw each. Vehicle lamps come first in the buffers and move; sign boards stay. */
     lights(quad) {
-      const L = DC.LAMPS;
-      this.lamps = [{ g: this.hero.body, k: L.hero }, ...this.traffic.map((v) => ({ g: v.g, k: L[v.type] }))];
       const attr = (g, name, data, n) => {
         const a = new THREE.InstancedBufferAttribute(new Float32Array(data), n);
         g.setAttribute(name, a);
@@ -924,7 +948,9 @@
       U.uEnd.value = this.q.end;
       this.visibleSets(cz);
       const spokes = !(on.blur && this.spin.value > 0.97);
-      this.hero.sets.forEach((s) => (s.mesh.visible = !s.proxy && (!s.rim || spokes) && s.level !== (this.quality === 'cpu' ? 2 : 1)));
+      const arm = this.hero.arm; // 'L' or 'R' while a punch is out
+      const level = this.quality === 'cpu' ? 1 : 2;
+      this.hero.sets.forEach((s) => (s.mesh.visible = !s.proxy && (!s.rim || spokes) && (s.arm ? s.arm === arm : !s.level || (!arm && s.level === level))));
 
       if (on.csm) this.shadows(sim);
       if (on.refl) this.environment(sim);

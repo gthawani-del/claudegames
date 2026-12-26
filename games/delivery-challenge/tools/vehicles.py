@@ -39,8 +39,8 @@ def wheel(k, c, r, w, spokes, tyre_n=28, full=True):
         k.tube('rim', [p(r * .18), p(r * .65)], [r * .10, r * .065], 4, col=(.33, .33, .34), rm=(.3, .9), caps=False)
 
 
-def human_parts(src, seat, grip, foot, ratio, k, tint_shirt=True, helmet=True):
-    o, J = rider.build(src, seat, grip, foot)
+def human_parts(src, seat, grip, foot, ratio, k, tint_shirt=True, helmet=True, punch=None):
+    o, J = rider.build(src, seat, grip, foot, punch)
     for n, (p, f, fu, uv) in o.items():
         if n == 'body' and helmet:
             top = J['neck01'][2] + .135
@@ -150,7 +150,7 @@ def helmet(k, c, m='paintB'):
 
 
 def bag(k, c=(0, -.365, 1.135)):
-    """Insulated delivery bag on the rider's back; the panel facing the camera is the brand cell of the street atlas."""
+    """Insulated delivery bag on the rider's back. render.js puts the brand panel on it."""
     x, y, z = c
     w, d, h = .215, .155, .235
     rows = []
@@ -161,7 +161,6 @@ def bag(k, c=(0, -.365, 1.135)):
     ring = lambda zz, s: [(x + math.copysign(abs(math.cos(a)) ** .28, math.cos(a)) * w * s, y + math.copysign(abs(math.sin(a)) ** .28, math.sin(a)) * d * s, zz) for a in (np.arange(24) + .5) * 2 * math.pi / 24]
     k.grid('fabricB', [ring(z + h * t, s) for t, s in ((-1, .93), (-.97, .985), (-.9, 1), (-.3, 1.015), (.3, 1.015), (.9, 1), (.97, .985), (1, .93))], rm=(.75, 0))
     yb = y - d * 1.022
-    k.quad('atlas', (x - .165, yb, z - .15), (x + .165, yb, z - .15), (x + .165, yb, z + .15), (x - .165, yb, z + .15), (.7525 + .012, .012, .9975 - .012, .238))
     k.quad('solid', (x - .205, yb - .001, z - .205), (x + .205, yb - .001, z - .205), (x + .205, yb - .001, z - .182), (x - .205, yb - .001, z - .182), col=(.62, .64, .60), rm=(.25, .3))
     for zz in (z + h * .93, z - h * .93):
         k.tube('solid', [(x + p[0] * w * 1.0, y + p[1] * d * 1.0, zz) for p in ((-.93, -.98), (.93, -.98), (.98, -.9), (.98, .9), (.93, .98), (-.93, .98), (-.98, .9), (-.98, -.9), (-.93, -.98))], .007, 4, col=BLACK, rm=(.7, 0), caps=False)
@@ -278,20 +277,30 @@ def bus(k):
 
 if __name__ == '__main__':
     SRC, OUT = sys.argv[1], sys.argv[2]
-    which = sys.argv[3:] or ['hero', 'traffic']
+    which = sys.argv[3:] or ['hero', 'punch', 'traffic']
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    if 'hero' in which:
-        k = Kit()
-        scooter(k)
-        k.node('rider', (0, -.10, .82))
-        J = human_parts(SRC, (0, -.17, .885), (.292, .345, 1.045), (.125, .24, .445), .34, k)
+    def riding(k, node, ratio, punch=None):
+        k.node(node, (0, -.10, .82))
+        J = human_parts(SRC, (0, -.17, .885), (.292, .345, 1.045), (.125, .24, .445), ratio, k, punch=punch)
         h = (J['head'] + J['top']) / 2
         helmet(k, (0, h[1] + .035, h[2] + .035), 'paint')
         bag(k)
         straps(k, J)
+
+    if 'hero' in which:
+        k = Kit()
+        scooter(k)
+        riding(k, 'rider', .34)
         k.low('riderL', ['rider'], .42, pivot=(0, -.10, .82))
         k.low('proxy', ['main', 'steer', 'wheelF', 'wheelR', 'rider'], .10, 'solid')   # casts the shadow only
+        k.low('far', ['main', 'steer', 'wheelF', 'wheelR', 'rider'], .24)               # a whole rival beyond 20 m
         k.finish(OUT + '/hero.glb', ao_dist=.7, rays=48)
+    if 'punch' in which:            # the same rider with one arm thrown out, swapped in for a third of a second
+        for s, n in (('L', 'punchL'), ('R', 'punchR')):
+            k = Kit()
+            k.nodes.pop('main')
+            riding(k, n, .15, s)
+            k.finish(f'{OUT}/{n}.glb', ao_dist=.5, rays=24)
     if 'traffic' in which:
         for n, f in (('auto', auto), ('taxi', car), ('bus', bus)):
             k = Kit()

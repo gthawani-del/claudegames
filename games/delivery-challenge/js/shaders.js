@@ -300,6 +300,9 @@ void main(){
     glow = ge*ge*uGlow;
     #endif
   #endif
+  #ifdef K_LABEL
+    glow = alb*uGlow*.10;                                   // lettering stays readable at night
+  #endif
   #ifdef K_TINT
     alb *= uTint;
   #endif

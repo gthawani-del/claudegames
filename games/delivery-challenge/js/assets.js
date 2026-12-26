@@ -159,13 +159,15 @@
     tx('leafA', 'leaf_a', { alpha: 'leaf_h', clamp: true });
     tx('leafN', 'leaf_n', { clamp: true });
     for (const s of ['A', 'N', 'E']) tx('atlas' + s, 'atlas_' + s.toLowerCase(), { clamp: true });
+    tx('labels', 'labels_a', { clamp: true });
     tx('riderA', 'rider_a');
     tx('riderN', 'rider_n');
     tx('sky_golden', 'sky_golden', { flat: true });
     tx('sky_monsoon', 'sky_monsoon', { flat: true });
-    for (const n of ['hero', 'auto', 'taxi', 'bus', 'street']) jobs.push(model(n + '.glb').then((m) => (M[n] = m)));
+    for (const n of ['hero', 'punchL', 'punchR', 'race', 'auto', 'taxi', 'bus', 'street']) jobs.push(model(n + '.glb').then((m) => (M[n] = m)));
     await Promise.all(jobs);
     T.puff = puff();
+    T.flatN = finish(new THREE.DataTexture(new Uint8Array([128, 128, 150, 255]), 1, 1, THREE.RGBAFormat), 1, 1, { flat: true });
     const signs = self.DC_PACK.signs;
     self.DC_PACK = null; // the base64 strings are no longer needed
     return { T, M, mean, bytes, signs };
