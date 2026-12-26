@@ -1,5 +1,6 @@
 characters/references/
 characters/*/out/frames/
+characters/*/out/frames_comeback/
 characters/*/out/*.blend*
 characters/engine/__pycache__/
 
