@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Delivery Challenge – 100 m testbed</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#17130f" />
+    <link rel="stylesheet" href="testbed.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="100 metre test street"></canvas>
+    <header>
+      <h1>Delivery Challenge</h1>
+      <p>100 m testbed</p>
+    </header>
+    <button id="toggle" aria-expanded="false" aria-controls="panel"><b id="fps">–</b> fps</button>
+    <aside id="panel" aria-label="Profiler and rendering switches">
+      <canvas id="graph" width="180" height="44" aria-hidden="true"></canvas>
+      <dl>
+        <div>
+          <dt>Frame avg / p95</dt>
+          <dd><span id="s-frame"></span> ms</dd>
+        </div>
+        <div>
+          <dt>CPU (script)</dt>
+          <dd><span id="s-js"></span> ms</dd>
+        </div>
+        <div>
+          <dt>GPU</dt>
+          <dd id="s-gpu"></dd>
+        </div>
+        <div>
+          <dt>Draw calls</dt>
+          <dd id="s-calls"></dd>
+        </div>
+        <div>
+          <dt>Triangles</dt>
+          <dd id="s-tris"></dd>
+        </div>
+        <div>
+          <dt>Resolution</dt>
+          <dd id="s-res"></dd>
+        </div>
+        <div>
+          <dt>Textures</dt>
+          <dd id="s-mem"></dd>
+        </div>
+      </dl>
+      <div class="row">
+        <button id="pal"></button>
+        <button id="cam"></button>
+        <select id="q" aria-label="Quality">
+          <option value="cpu">CPU</option>
+          <option value="phone">Phone</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+      <div id="techs"></div>
+      <div class="row">
+        <button id="all"></button>
+        <button id="bench" class="hot">Benchmark</button>
+      </div>
+      <p id="gpu"></p>
+    </aside>
+    <section id="out" hidden aria-label="Benchmark result">
+      <p id="out-sum"></p>
+      <textarea id="out-text" readonly spellcheck="false" aria-label="Benchmark JSON"></textarea>
+      <div class="row"><button id="copy" class="hot">Copy</button><button id="close">Close</button></div>
+    </section>
+    <p id="load" role="status">Loading street…</p>
+    <p id="msg" role="alert" hidden></p>
+    <script src="lib/three.min.js"></script>
+    <script src="lib/GLTFLoader.js"></script>
+    <script src="assets/pack.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/shaders.js"></script>
+    <script src="js/assets.js"></script>
+    <script src="js/sim.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>
