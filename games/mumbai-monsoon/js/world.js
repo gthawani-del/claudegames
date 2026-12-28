@@ -427,6 +427,19 @@ export class Street {
     while (this.segments.length && this.segments[0].position.z > behind) {
       const old = this.segments.shift();
       this.scene.remove(old);
+      // Removing from the scene graph frees nothing on the GPU side: every segment's own
+      // geometry (road/wall/stall/window/tree/lamp boxes and cylinders, each built fresh
+      // per segment in buildSegment) would otherwise sit allocated for the life of the
+      // page, growing without bound the longer a run lasts. Materials are a different
+      // story and must NOT be disposed here: materials.js caches and shares them by flags
+      // (so disposing one here could pull the texture out from under every other live
+      // segment using that same cached material). Likewise every isAO decal
+      // (ao.js's makeContactShadow) shares one module-level blob geometry across every
+      // building/stall in every segment, this one included — disposing it here would
+      // silently break every contact shadow still on screen, so it's explicitly skipped.
+      old.traverse((obj) => {
+        if (obj.geometry && !obj.userData.isAO) obj.geometry.dispose();
+      });
       this._spawnNext();
     }
   }
