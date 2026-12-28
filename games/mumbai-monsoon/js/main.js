@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { Street, buildRickshaw, refreshMaterials, setAOVisible } from './world.js';
 import { buildFeaturePanel, featureById, currentFlags, waveReveal } from './features.js';
 import { getSkyEnvironment, SUN_DIRECTION } from './sky.js';
+import { updateReflection } from './reflections.js';
 
 const SPEED_KMH = 60;
 const SPEED_MPS = SPEED_KMH / 3.6;
@@ -58,7 +59,7 @@ let lightRig = 'none'; // 'none' | 'placeholder' | 'sky'
 function updateLighting(flags) {
   const wantRig = flags.hdriSky
     ? 'sky'
-    : flags.normalMap || flags.roughnessMap || flags.softShadows
+    : flags.normalMap || flags.roughnessMap || flags.softShadows || flags.rayTracing
       ? 'placeholder'
       : 'none';
   if (wantRig !== lightRig) {
@@ -126,6 +127,7 @@ featureById('normalMap').apply = applyVisualFeature;
 featureById('roughnessMap').apply = applyVisualFeature;
 featureById('hdriSky').apply = applyVisualFeature;
 featureById('softShadows').apply = applyVisualFeature;
+featureById('rayTracing').apply = applyVisualFeature;
 
 featureById('ao').apply = (on) => {
   setAOVisible(scene, on);
@@ -174,6 +176,7 @@ function frame(now) {
     tick();
     acc -= STEP * 1000;
   }
+  if (currentFlags().rayTracing) updateReflection(renderer, scene, camera);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

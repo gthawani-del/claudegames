@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { buildRoadTextures, buildWallTextures, buildHoodTextures } from './noise.js';
+import { reflectionUniforms } from './reflections.js';
 
 // Each toggle controls one channel, independently of the others:
 //   noise         -> the colour/albedo map (road, walls)
@@ -7,9 +8,11 @@ import { buildRoadTextures, buildWallTextures, buildHoodTextures } from './noise
 //   roughnessMap  -> puddle/wet-asphalt roughness map (road) + a flat 0.9 on tyres
 //   hdriSky       -> the scene has a real light source at all (IBL from the sky)
 //   softShadows   -> the sun casts shadows (needs a lit material to show them)
+//   rayTracing    -> puddles (same low-roughness mask as roughnessMap) mirror a live
+//                    reflection render (see reflections.js), stronger at grazing angles
 // A material is only rebuilt from MeshBasicMaterial to MeshStandardMaterial (lit) once
 // something can actually light it: a lighting-dependent channel (normalMap,
-// roughnessMap, softShadows) or the sky itself. Flat colours stay flat until then.
+// roughnessMap, softShadows, rayTracing) or the sky itself. Flat colours stay flat until then.
 
 export const WALL_COLORS = [0xb8763f, 0xaa4a3d, 0x7d8a6b, 0xc9a24b, 0x5f6e80, 0xb5563e];
 const FLAT_ROAD = 0x2b2b2e;
@@ -19,12 +22,12 @@ const FLAT_WHEEL = 0x171717;
 const SEED = 20261228;
 
 function isLit(flags) {
-  return flags.normalMap || flags.roughnessMap || flags.hdriSky || flags.softShadows;
+  return flags.normalMap || flags.roughnessMap || flags.hdriSky || flags.softShadows || flags.rayTracing;
 }
 
 const cache = {};
 function flagsKey(flags) {
-  return `${flags.noise ? 1 : 0}${flags.normalMap ? 1 : 0}${flags.roughnessMap ? 1 : 0}${flags.hdriSky ? 1 : 0}${flags.softShadows ? 1 : 0}`;
+  return `${flags.noise ? 1 : 0}${flags.normalMap ? 1 : 0}${flags.roughnessMap ? 1 : 0}${flags.hdriSky ? 1 : 0}${flags.softShadows ? 1 : 0}${flags.rayTracing ? 1 : 0}`;
 }
 function cacheKey(kind, flags, extra = '') {
   return `${kind}:${flagsKey(flags)}:${extra}`;
@@ -56,7 +59,43 @@ export function getRoadMaterial(flags) {
       mat.normalMap = tex.normal;
       mat.normalScale = new THREE.Vector2(1, 1);
     }
-    if (flags.roughnessMap) mat.roughnessMap = tex.roughness;
+    if (flags.roughnessMap || flags.rayTracing) mat.roughnessMap = tex.roughness;
+    if (flags.rayTracing) {
+      // Puddle shape is a physical fact of this road, not the roughnessMap toggle's
+      // business — the line above always binds the same texture as roughnessMap would,
+      // so vRoughnessMapUv exists and the puddles are also genuinely smoother to the
+      // PBR lighting itself, whether or not that other channel is switched on.
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.tReflection = reflectionUniforms.tReflection;
+        shader.uniforms.reflectionMatrix = reflectionUniforms.reflectionMatrix;
+        shader.uniforms.puddleMap = { value: tex.roughness };
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
+          .replace(
+            '#include <project_vertex>',
+            '#include <project_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nuniform sampler2D tReflection;\nuniform mat4 reflectionMatrix;\nuniform sampler2D puddleMap;\nvarying vec3 vWorldPos;',
+          )
+          .replace(
+            '#include <dithering_fragment>',
+            `
+            vec4 reflClip = reflectionMatrix * vec4( vWorldPos, 1.0 );
+            vec2 reflUv = reflClip.xy / reflClip.w * 0.5 + 0.5;
+            vec3 reflColor = texture2D( tReflection, clamp( reflUv, 0.002, 0.998 ) ).rgb;
+            float puddle = 1.0 - smoothstep( 0.04, 0.2, texture2D( puddleMap, vRoughnessMapUv ).g );
+            vec3 viewDirW = normalize( vViewPosition );
+            float fresnel = pow( 1.0 - clamp( dot( normalize( vNormal ), viewDirW ), 0.0, 1.0 ), 5.0 );
+            float mirrorAmt = clamp( puddle * mix( 0.1, 0.95, fresnel ), 0.0, 0.95 );
+            gl_FragColor.rgb = mix( gl_FragColor.rgb, reflColor, mirrorAmt );
+            #include <dithering_fragment>
+            `,
+          );
+      };
+    }
   }
   cache[k] = mat;
   return mat;
