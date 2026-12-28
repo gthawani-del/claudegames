@@ -1,13 +1,16 @@
 import * as THREE from '../vendor/three.module.js';
+import { cloneModel } from './modelAssets.js';
 
 // Gameplay-flavour entities: the cow you must steer around (never an obstacle you can
 // clear by honking — it just stands there, same as the real thing) and the pavement
-// pedestrians who react to a close pass through standing water. Both are flat
-// MeshBasicMaterial, same as trees/awnings/stalls: like those, they're dressing that
-// exists whatever the lit-material toggles are doing, not gated behind matKind.
+// pedestrians who react to a close pass through standing water. Both are pulled from the
+// shared asset workshop (../../workshop/models/cow.glb, bystander-man.glb) via
+// modelAssets.js, which already flattens their materials to MeshBasicMaterial — same as
+// trees/awnings/stalls: like those, they're dressing that exists whatever the
+// lit-material toggles are doing, not gated behind matKind. Hand-built box/cylinder
+// stand-ins for both used to live here; the workshop already had better versions of
+// exactly these two, unused, so this duplicated that effort instead of reusing it.
 
-const COW_WHITE = 0xe8e2d0;
-const COW_PATCH = 0x3a2e22;
 const COW_HIT_RADIUS = 1.1;
 const PEDESTRIAN_SPLASH_RADIUS = 1.6;
 
@@ -15,49 +18,11 @@ export function buildCow(rng) {
   const cow = new THREE.Group();
   cow.userData.isCow = true;
   cow.userData.hitRadius = COW_HIT_RADIUS;
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 1.7), new THREE.MeshBasicMaterial({ color: COW_WHITE }));
-  body.position.y = 0.75;
-  cow.add(body);
-
-  const patch = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.6), new THREE.MeshBasicMaterial({ color: COW_PATCH }));
-  patch.position.set(0.2, 0.95, 0.3);
-  cow.add(patch);
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.5), new THREE.MeshBasicMaterial({ color: COW_WHITE }));
-  head.position.set(0, 0.75, 0.95);
-  cow.add(head);
-
-  for (const side of [-1, 1]) {
-    const horn = new THREE.Mesh(
-      new THREE.ConeGeometry(0.05, 0.25, 6),
-      new THREE.MeshBasicMaterial({ color: 0xd8cfa8 }),
-    );
-    horn.position.set(side * 0.15, 1.0, 1.1);
-    horn.rotation.x = -0.3;
-    cow.add(horn);
-  }
-
-  for (const [lx, lz] of [
-    [-0.28, 0.6],
-    [0.28, 0.6],
-    [-0.28, -0.5],
-    [0.28, -0.5],
-  ]) {
-    const leg = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.65, 0.16),
-      new THREE.MeshBasicMaterial({ color: COW_WHITE }),
-    );
-    leg.position.set(lx, 0.33, lz);
-    cow.add(leg);
-  }
-
+  cow.add(cloneModel('cow'));
   // Random yaw so a seeded run doesn't show every cow facing exactly the same way.
   cow.rotation.y = rng() * Math.PI * 2;
   return cow;
 }
-
-const SHIRT_COLORS = [0xc14b4b, 0x3f7fae, 0xd19a2a, 0x4e8f5a, 0x7a4e9e];
 
 export function buildPedestrian(rng) {
   const ped = new THREE.Group();
@@ -65,19 +30,7 @@ export function buildPedestrian(rng) {
   ped.userData.splashRadius = PEDESTRIAN_SPLASH_RADIUS;
   ped.userData.flinch = 0; // 0..1, decayed each tick by main.js; drives the hop/rotate below
   ped.userData.cooldown = 0; // seconds remaining before this one can be splashed again
-
-  const shirt = SHIRT_COLORS[Math.floor(rng() * SHIRT_COLORS.length)];
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.17, 0.2, 0.95, 8),
-    new THREE.MeshBasicMaterial({ color: shirt }),
-  );
-  body.position.y = 0.58;
-  ped.add(body);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9a6b4a }));
-  head.position.y = 1.18;
-  ped.add(head);
-
+  ped.add(cloneModel('pedestrian'));
   ped.rotation.y = rng() * Math.PI * 2;
   ped.userData.baseY = 0;
   return ped;

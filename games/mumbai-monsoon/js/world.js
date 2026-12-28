@@ -11,6 +11,7 @@ import {
 import { makeContactShadow } from './ao.js';
 import { createBeam } from './volumetric.js';
 import { buildCow, buildPedestrian, buildPothole } from './gameplay.js';
+import { cloneModel } from './modelAssets.js';
 
 // The rickshaw drives along -Z. The base look is flat colours (MeshBasicMaterial, no
 // lights, no shadows); road, wall, hood and tyre meshes are tagged with userData.matKind
@@ -273,6 +274,23 @@ export function buildRickshaw(flags) {
   headlights.visible = !!flags.volumetricLight;
   group.add(headlights);
 
+  return group;
+}
+
+// The "taxi" vehicle option, pulled from the shared asset workshop instead of built here
+// by hand. Unlike the auto-rickshaw it isn't tied into the noise/normal/roughness/shadow/
+// ray-tracing material system at all (modelAssets.js already flattened it to a plain
+// MeshBasicMaterial, same convention as cow/pedestrian/trees): re-deriving matKind tags
+// for an unfamiliar, already-textured mesh graph would risk the twelve toggles already
+// shipped and verified on the rickshaw, for a vehicle choice that's cosmetic variety, not
+// a second fully-lit vehicle. It shares the rickshaw's collision radius and camera
+// offsets rather than having its own — a deliberate simplification, not per-vehicle
+// hitboxes, consistent with this being a same-scope swap, not a new vehicle-physics system.
+export function buildCarVehicle() {
+  const group = new THREE.Group();
+  const model = cloneModel('car');
+  model.scale.setScalar(1.05); // the workshop's taxi reads slightly small next to the rickshaw's own proportions
+  group.add(model);
   return group;
 }
 

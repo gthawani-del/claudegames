@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
-import { Street, buildRickshaw, refreshMaterials, setAOVisible, setEmissiveVisible, setVolumetricVisible } from './world.js';
+import { Street, buildRickshaw, buildCarVehicle, refreshMaterials, setAOVisible, setEmissiveVisible, setVolumetricVisible } from './world.js';
+import { loadModelAssets } from './modelAssets.js';
 import { buildFeaturePanel, featureById, currentFlags, waveReveal } from './features.js';
 import { getSkyEnvironment, SUN_DIRECTION } from './sky.js';
 import { updateReflection } from './reflections.js';
@@ -77,10 +78,12 @@ scene.background = new THREE.Color(0x202024);
 
 const camera = new THREE.PerspectiveCamera(BASE_FOV, 9 / 16, 0.1, 300);
 
-const rickshaw = buildRickshaw(currentFlags());
-scene.add(rickshaw);
-
-const street = new Street(scene, currentFlags);
+// Both built once the player's vehicle choice and the model assets (cow/pedestrian/taxi,
+// loaded async from embedded GLBs — see modelAssets.js) are ready; boot() at the bottom
+// of this file assigns them before the frame loop ever starts, so every function below
+// that closes over `rickshaw`/`street` can assume they exist by the time it's called.
+let rickshaw;
+let street;
 
 const rain = createRain();
 rain.group.visible = !!currentFlags().particles;
@@ -264,6 +267,19 @@ const gameoverEl = document.getElementById('gameover');
 const gameoverTitleEl = document.getElementById('gameover-title');
 const gameoverFareEl = document.getElementById('gameover-fare');
 document.getElementById('restart-btn').addEventListener('click', () => location.reload());
+
+const startScreenEl = document.getElementById('start-screen');
+const startTitleEl = document.getElementById('start-title');
+const vehicleChoicesEl = document.getElementById('vehicle-choices');
+const startBtn = document.getElementById('start-btn');
+const choiceButtons = { auto: document.getElementById('choice-auto'), car: document.getElementById('choice-car') };
+let chosenVehicle = 'auto';
+for (const [key, btn] of Object.entries(choiceButtons)) {
+  btn.addEventListener('click', () => {
+    chosenVehicle = key;
+    for (const [k, b] of Object.entries(choiceButtons)) b.classList.toggle('selected', k === key);
+  });
+}
 
 let travelled = 0;
 let acc = 0;
@@ -537,4 +553,24 @@ function frame(now) {
   if (flags.colorGrade) renderWithColorGrade(renderer, renderPreGrade, simTime);
   else renderPreGrade(null);
 }
-requestAnimationFrame(frame);
+
+// esbuild's --format=iife (needed since type="module" is blocked by CORS under file://)
+// has no top-level await, so the async asset load is an IIFE instead of a module-level
+// await. Everything above this point (constants, function definitions, event listener
+// registrations) is safe to run immediately: none of it executes before boot() assigns
+// rickshaw/street, since nothing above is a top-level statement that reads either.
+(async () => {
+  await loadModelAssets();
+  startTitleEl.textContent = 'Pick your ride';
+  vehicleChoicesEl.style.display = '';
+  startBtn.style.display = '';
+  startBtn.disabled = false;
+  startBtn.addEventListener('click', () => {
+    rickshaw = chosenVehicle === 'car' ? buildCarVehicle() : buildRickshaw(currentFlags());
+    scene.add(rickshaw);
+    street = new Street(scene, currentFlags);
+    startScreenEl.classList.add('hide');
+    lastTime = performance.now();
+    requestAnimationFrame(frame);
+  });
+})();

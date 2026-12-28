@@ -145,6 +145,56 @@
         color: #fff;
         font: 700 15px/1 system-ui, sans-serif;
       }
+      #start-screen {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: #000000d9;
+        color: #fff;
+        font: 500 16px/1.4 system-ui, sans-serif;
+        text-align: center;
+        padding: 20px;
+      }
+      #start-screen.hide {
+        display: none;
+      }
+      #start-screen h1 {
+        font-size: 24px;
+        margin: 0 0 4px;
+      }
+      #vehicle-choices {
+        display: flex;
+        gap: 14px;
+      }
+      #vehicle-choices button {
+        padding: 14px 22px;
+        border-radius: 12px;
+        border: 2px solid transparent;
+        background: #1b2230;
+        color: #fff;
+        font: 700 15px/1 system-ui, sans-serif;
+      }
+      #vehicle-choices button.selected {
+        border-color: #ff7a14;
+        background: #2a2416;
+      }
+      #start-btn {
+        padding: 12px 34px;
+        border-radius: 10px;
+        border: none;
+        background: #ff7a14;
+        color: #fff;
+        font: 700 16px/1 system-ui, sans-serif;
+      }
+      #start-btn:disabled {
+        background: #4a4a4a;
+        opacity: 0.7;
+      }
     </style>
   </head>
   <body>
@@ -165,6 +215,14 @@
       <h1 id="gameover-title"></h1>
       <p id="gameover-fare"></p>
       <button id="restart-btn">Restart</button>
+    </div>
+    <div id="start-screen">
+      <h1 id="start-title">Loading…</h1>
+      <div id="vehicle-choices" style="display: none">
+        <button id="choice-auto" class="selected">🛺 Auto-rickshaw</button>
+        <button id="choice-car">🚕 Taxi</button>
+      </div>
+      <button id="start-btn" style="display: none" disabled>Start driving</button>
     </div>
     <script src="js/bundle.js"></script>
   </body>
