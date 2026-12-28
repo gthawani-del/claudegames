@@ -8,6 +8,8 @@ import { createRain } from './rain.js';
 import { renderWithMotionBlur } from './motionblur.js';
 import { renderWithColorGrade } from './colorgrade.js';
 import { updatePedestrian, spawnSplash, buildConvoy, updateConvoy, disposeConvoy } from './gameplay.js';
+// buildPothole itself is only needed by world.js's segment builder; main.js just reacts
+// to the potholes Street already placed.
 import { mulberry32 } from './prng.js';
 
 const SPEED_KMH = 60;
@@ -50,6 +52,17 @@ const CONVOY_SPEED = 13; // m/s, closing on top of the rickshaw's own forward sp
 const CONVOY_PASS_MARGIN = 5; // metres behind the rickshaw before it's considered clear
 let nextConvoyDistance = 260 + convoyRng() * 220;
 let convoy = null;
+
+// A pothole is the one gameplay event that rewards instead of punishes: drive into the
+// flooded middle of one for a bonus and a comic splash-launch. BOUNCE_DURATION is
+// wall-clock, not simTime, same as spawnSplash — it's a one-shot cosmetic reaction to a
+// gameplay event, not part of the deterministic simulation.
+const POTHOLE_BONUS = 15;
+const POTHOLE_Z_WINDOW = 1.2;
+const BOUNCE_DURATION = 450;
+const BOUNCE_HEIGHT = 0.6;
+let bonusFare = 0;
+let bounceStart = null;
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -245,6 +258,7 @@ resize();
 buildFeaturePanel(document.getElementById('hud'));
 
 const meterEl = document.getElementById('meter');
+const toastEl = document.getElementById('bonus-toast');
 const honkBtn = document.getElementById('honk-btn');
 const gameoverEl = document.getElementById('gameover');
 const gameoverTitleEl = document.getElementById('gameover-title');
@@ -263,7 +277,15 @@ let keyRight = false;
 let gameOver = false;
 
 function currentFare() {
-  return FARE_BASE + FARE_PER_KM * (Math.abs(travelled) / 1000);
+  return FARE_BASE + FARE_PER_KM * (Math.abs(travelled) / 1000) + bonusFare;
+}
+
+let toastTimer = null;
+function showToast(text) {
+  toastEl.textContent = text;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1100);
 }
 
 function endRun(reason) {
@@ -413,6 +435,22 @@ function checkPedestrianSplashes() {
   }
 }
 
+function checkPotholeHits() {
+  for (const pothole of street.getPotholes()) {
+    if (pothole.userData.hit) continue;
+    const pos = pothole.getWorldPosition(tmpVec);
+    const dz = pos.z - rickshaw.position.z;
+    const dx = pos.x - rickshaw.position.x;
+    if (Math.abs(dz) < POTHOLE_Z_WINDOW && Math.abs(dx) < pothole.userData.hitRadius) {
+      pothole.userData.hit = true;
+      bonusFare += POTHOLE_BONUS;
+      bounceStart = performance.now();
+      spawnSplash(scene, pos, 1.8);
+      showToast(`Garhha jump! +₹${POTHOLE_BONUS}`);
+    }
+  }
+}
+
 function updateConvoyState() {
   if (!convoy && Math.abs(travelled) > nextConvoyDistance) {
     const group = buildConvoy(convoyRng);
@@ -452,8 +490,21 @@ function tick() {
   if (currentFlags().particles) rain.update(simTime, rickshaw.position);
   checkCowCollisions();
   checkPedestrianSplashes();
+  checkPotholeHits();
   updateConvoyState();
   meterEl.textContent = `₹${Math.floor(currentFare())}`;
+
+  // Wall-clock, not simTime: a one-shot cosmetic reaction to a gameplay event, same as
+  // the splash it accompanies, not part of the deterministic simulation.
+  if (bounceStart !== null) {
+    const t = (performance.now() - bounceStart) / BOUNCE_DURATION;
+    if (t >= 1) {
+      rickshaw.position.y = 0;
+      bounceStart = null;
+    } else {
+      rickshaw.position.y = Math.sin(t * Math.PI) * BOUNCE_HEIGHT;
+    }
+  }
 
   camera.position.set(rickshaw.position.x, rickshaw.position.y + 2.5, rickshaw.position.z + 5.5);
   camera.lookAt(rickshaw.position.x, rickshaw.position.y + 0.9, rickshaw.position.z - 8);

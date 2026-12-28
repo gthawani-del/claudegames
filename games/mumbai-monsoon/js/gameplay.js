@@ -95,6 +95,39 @@ export function updatePedestrian(ped, dt) {
   ped.rotation.z = Math.sin(f * Math.PI * 3) * 0.25 * f;
 }
 
+const POTHOLE_RADIUS = 1.0;
+
+// A flooded pothole: unlike the cow (avoid it, it's death) this is a reward, not a
+// hazard — drive into one for a bonus fare and a comic splash-jump. A game whose only
+// gameplay events punish you reads as stressful, not funny; this gives the player
+// something to steer *toward* for once, same monsoon-pothole irony the whole game is
+// already built on, just played for a laugh instead of a groan.
+export function buildPothole(rng) {
+  const pothole = new THREE.Group();
+  pothole.userData.isPothole = true;
+  pothole.userData.hitRadius = POTHOLE_RADIUS;
+  pothole.userData.hit = false;
+
+  const water = new THREE.Mesh(
+    new THREE.CircleGeometry(POTHOLE_RADIUS, 16),
+    new THREE.MeshBasicMaterial({ color: 0x1c2a33, transparent: true, opacity: 0.85 }),
+  );
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.015;
+  pothole.add(water);
+
+  const rim = new THREE.Mesh(
+    new THREE.RingGeometry(POTHOLE_RADIUS * 0.92, POTHOLE_RADIUS, 16),
+    new THREE.MeshBasicMaterial({ color: 0x4a4038, transparent: true, opacity: 0.6, side: THREE.DoubleSide }),
+  );
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = 0.012;
+  pothole.add(rim);
+
+  pothole.rotation.y = rng() * Math.PI * 2;
+  return pothole;
+}
+
 const CONVOY_HALF_WIDTH = 1.3;
 
 function buildEscortCar(rng, beaconColors) {
@@ -184,7 +217,9 @@ export function disposeConvoy(convoy) {
 // A quick expanding-and-fading ring plus a handful of droplets, independent of simTime
 // (same as features.js's waveReveal): this is a one-off cosmetic reaction to a gameplay
 // event, not part of the deterministic rain system, so riding the wall clock is fine.
-export function spawnSplash(scene, position) {
+// `scale` lets a bigger event (a pothole launch) reuse the same splash at a larger size
+// instead of a near-duplicate function.
+export function spawnSplash(scene, position, scale = 1) {
   const group = new THREE.Group();
   group.position.copy(position);
   group.position.y = 0.02;
@@ -215,13 +250,13 @@ export function spawnSplash(scene, position) {
   const duration = 500;
   function step(now) {
     const t = Math.min(1, (now - start) / duration);
-    ring.scale.setScalar(0.3 + t * 3.2);
+    ring.scale.setScalar((0.3 + t * 3.2) * scale);
     ring.material.opacity = 0.85 * (1 - t);
     for (const drop of drops) {
       const d = drop.userData.dir;
-      drop.position.x = d.x * t * 1.1;
-      drop.position.z = d.z * t * 1.1;
-      drop.position.y = 0.05 + Math.sin(t * Math.PI) * 0.5;
+      drop.position.x = d.x * t * 1.1 * scale;
+      drop.position.z = d.z * t * 1.1 * scale;
+      drop.position.y = (0.05 + Math.sin(t * Math.PI) * 0.5) * scale;
       drop.material.opacity = 0.9 * (1 - t);
     }
     if (t < 1) {

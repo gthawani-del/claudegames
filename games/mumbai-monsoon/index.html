@@ -77,6 +77,26 @@
         font: 700 18px/1.3 system-ui, sans-serif;
         text-align: right;
       }
+      #bonus-toast {
+        position: absolute;
+        top: calc(54px + env(safe-area-inset-top, 0px));
+        right: calc(12px + env(safe-area-inset-right, 0px));
+        z-index: 2;
+        padding: 4px 12px;
+        border-radius: 8px;
+        background: #0e5c2fcc;
+        color: #baffd0;
+        font: 700 14px/1.3 system-ui, sans-serif;
+        text-align: right;
+        opacity: 0;
+        transform: translateY(-6px);
+        transition: opacity 0.2s, transform 0.2s;
+        pointer-events: none;
+      }
+      #bonus-toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
       #honk-btn {
         position: absolute;
         bottom: calc(20px + env(safe-area-inset-bottom, 0px));
@@ -139,6 +159,7 @@
     </div>
     <div id="hud"></div>
     <div id="meter"></div>
+    <div id="bonus-toast"></div>
     <button id="honk-btn">HORN</button>
     <div id="gameover">
       <h1 id="gameover-title"></h1>

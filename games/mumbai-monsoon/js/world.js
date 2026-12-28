@@ -10,7 +10,7 @@ import {
 } from './materials.js';
 import { makeContactShadow } from './ao.js';
 import { createBeam } from './volumetric.js';
-import { buildCow, buildPedestrian } from './gameplay.js';
+import { buildCow, buildPedestrian, buildPothole } from './gameplay.js';
 
 // The rickshaw drives along -Z. The base look is flat colours (MeshBasicMaterial, no
 // lights, no shadows); road, wall, hood and tyre meshes are tagged with userData.matKind
@@ -281,6 +281,7 @@ function buildSegment(rng, zStart, flags, allowCow = true) {
   segment.position.z = zStart;
   segment.userData.cows = [];
   segment.userData.pedestrians = [];
+  segment.userData.potholes = [];
 
   const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, SEGMENT_LENGTH), getRoadMaterial(flags));
   road.userData.matKind = 'road';
@@ -434,6 +435,18 @@ function buildSegment(rng, zStart, flags, allowCow = true) {
     segment.userData.cows.push(cow);
   }
 
+  // A flooded pothole in about 1 in 3 segments — well within normal driving lanes
+  // (not hugging the edge like a cow dodge), since this one's worth driving toward
+  // rather than around.
+  if (rng() > 0.67) {
+    const pothole = buildPothole(rng);
+    const potholeX = (rng() * 2 - 1) * (ROAD_WIDTH / 2 - 2.3);
+    const potholeZ = -4 - rng() * (SEGMENT_LENGTH - 8);
+    pothole.position.set(potholeX, 0, potholeZ);
+    segment.add(pothole);
+    segment.userData.potholes.push(pothole);
+  }
+
   return segment;
 }
 
@@ -502,6 +515,12 @@ export class Street {
   getPedestrians() {
     const out = [];
     for (const seg of this.segments) out.push(...seg.userData.pedestrians);
+    return out;
+  }
+
+  getPotholes() {
+    const out = [];
+    for (const seg of this.segments) out.push(...seg.userData.potholes);
     return out;
   }
 }
