@@ -1,8 +1,10 @@
 import * as THREE from '../vendor/three.module.js';
 import { mulberry32 } from './prng.js';
+import { WALL_COLORS, getRoadMaterial, getWallMaterial, getHoodMaterial, getWheelMaterial } from './materials.js';
 
-// The rickshaw drives along -Z. Flat colours only: MeshBasicMaterial, no lights, no
-// textures, no shadows — every later prompt builds on top of this.
+// The rickshaw drives along -Z. The base look is flat colours (MeshBasicMaterial, no
+// lights, no shadows); road, wall, hood and tyre meshes are tagged with userData.matKind
+// so refreshMaterials() can re-skin every one of them in place when a feature is toggled.
 
 const SEED = 20261228;
 const SEGMENT_LENGTH = 24;
@@ -10,19 +12,26 @@ const SEGMENTS_AHEAD = 6;
 const ROAD_WIDTH = 7;
 
 const PALETTE = {
-  road: 0x2b2b2e,
   roadLine: 0xcac37a,
   pavement: 0x6e6a60,
-  walls: [0xb8763f, 0xaa4a3d, 0x7d8a6b, 0xc9a24b, 0x5f6e80, 0xb5563e],
   awning: [0xd13b3b, 0x2f7a5e, 0xc98a1f],
   stall: 0x8a5a2b,
   rickshawBody: 0xf6c90e,
-  rickshawRoof: 0x1a1a1a,
   rickshawTrim: 0x111111,
-  wheel: 0x171717,
 };
 
-export function buildRickshaw() {
+export function refreshMaterials(scene, flags) {
+  scene.traverse((obj) => {
+    const kind = obj.userData && obj.userData.matKind;
+    if (!kind) return;
+    if (kind === 'road') obj.material = getRoadMaterial(flags);
+    else if (kind === 'wall') obj.material = getWallMaterial(obj.userData.colorIndex, flags);
+    else if (kind === 'hood') obj.material = getHoodMaterial(flags);
+    else if (kind === 'wheel') obj.material = getWheelMaterial(flags);
+  });
+}
+
+export function buildRickshaw(flags) {
   const group = new THREE.Group();
 
   const body = new THREE.Mesh(
@@ -32,10 +41,8 @@ export function buildRickshaw() {
   body.position.y = 0.85;
   group.add(body);
 
-  const roof = new THREE.Mesh(
-    new THREE.BoxGeometry(1.45, 0.08, 2.0),
-    new THREE.MeshBasicMaterial({ color: PALETTE.rickshawRoof }),
-  );
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.08, 2.0), getHoodMaterial(flags));
+  roof.userData.matKind = 'hood';
   roof.position.set(0, 1.5, -0.1);
   group.add(roof);
 
@@ -62,7 +69,7 @@ export function buildRickshaw() {
   group.add(front);
 
   const wheelGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.22, 14);
-  const wheelMat = new THREE.MeshBasicMaterial({ color: PALETTE.wheel });
+  const wheelMat = getWheelMaterial(flags);
   const wheelPositions = [
     [0, 0.33, 1.05],
     [-0.68, 0.33, -0.85],
@@ -70,6 +77,7 @@ export function buildRickshaw() {
   ];
   for (const [x, y, z] of wheelPositions) {
     const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    wheel.userData.matKind = 'wheel';
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(x, y, z);
     group.add(wheel);
@@ -78,14 +86,12 @@ export function buildRickshaw() {
   return group;
 }
 
-function buildSegment(rng, zStart) {
+function buildSegment(rng, zStart, flags) {
   const segment = new THREE.Group();
   segment.position.z = zStart;
 
-  const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(ROAD_WIDTH, SEGMENT_LENGTH),
-    new THREE.MeshBasicMaterial({ color: PALETTE.road }),
-  );
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, SEGMENT_LENGTH), getRoadMaterial(flags));
+  road.userData.matKind = 'road';
   road.rotation.x = -Math.PI / 2;
   road.position.z = -SEGMENT_LENGTH / 2;
   segment.add(road);
@@ -112,10 +118,10 @@ function buildSegment(rng, zStart) {
       const width = 2.2 + rng() * 2.2;
       const height = 3.5 + rng() * 5;
       const depth = 3 + rng() * 2;
-      const building = new THREE.Mesh(
-        new THREE.BoxGeometry(width, height, depth),
-        new THREE.MeshBasicMaterial({ color: PALETTE.walls[Math.floor(rng() * PALETTE.walls.length)] }),
-      );
+      const colorIndex = Math.floor(rng() * WALL_COLORS.length);
+      const building = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), getWallMaterial(colorIndex, flags));
+      building.userData.matKind = 'wall';
+      building.userData.colorIndex = colorIndex;
       const x = side * (ROAD_WIDTH / 2 + 1.9 + width / 2);
       building.position.set(x, height / 2, z - depth / 2);
       segment.add(building);
@@ -147,8 +153,9 @@ function buildSegment(rng, zStart) {
 }
 
 export class Street {
-  constructor(scene) {
+  constructor(scene, getFlags) {
     this.scene = scene;
+    this.getFlags = getFlags;
     this.rng = mulberry32(SEED);
     this.segments = [];
     this.nextZ = 0;
@@ -156,7 +163,7 @@ export class Street {
   }
 
   _spawnNext() {
-    const seg = buildSegment(this.rng, this.nextZ);
+    const seg = buildSegment(this.rng, this.nextZ, this.getFlags());
     this.scene.add(seg);
     this.segments.push(seg);
     this.nextZ -= SEGMENT_LENGTH;

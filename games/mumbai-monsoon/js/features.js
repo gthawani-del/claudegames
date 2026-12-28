@@ -27,6 +27,12 @@ export function setFeature(id, on) {
   if (f.apply) f.apply(on);
 }
 
+export function currentFlags() {
+  const flags = {};
+  for (const f of FEATURES) flags[f.id] = f.on;
+  return flags;
+}
+
 // Bonus: when a feature switches on, call this to sweep a ring outward from the rickshaw.
 export function waveReveal(scene, originGetter, onProgress) {
   const start = performance.now();
@@ -43,8 +49,14 @@ export function buildFeaturePanel(container) {
   const panel = document.createElement('div');
   panel.id = 'feature-panel';
   panel.innerHTML = FEATURES.map(
-    (f) => `<label data-id="${f.id}"><input type="checkbox" ${f.on ? 'checked' : ''} disabled />${f.label}</label>`,
+    (f) =>
+      `<label data-id="${f.id}"><input type="checkbox" ${f.on ? 'checked' : ''} ${f.apply ? '' : 'disabled'} />${f.label}</label>`,
   ).join('');
+  panel.addEventListener('change', (e) => {
+    const label = e.target.closest('label');
+    if (!label) return;
+    setFeature(label.dataset.id, e.target.checked);
+  });
   container.appendChild(panel);
   return panel;
 }

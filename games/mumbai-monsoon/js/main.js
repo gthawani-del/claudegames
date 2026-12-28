@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
-import { Street, buildRickshaw } from './world.js';
-import { buildFeaturePanel } from './features.js';
+import { Street, buildRickshaw, refreshMaterials } from './world.js';
+import { buildFeaturePanel, featureById, currentFlags, waveReveal } from './features.js';
 
 const SPEED_KMH = 60;
 const SPEED_MPS = SPEED_KMH / 3.6;
@@ -16,10 +16,63 @@ scene.background = new THREE.Color(0x202024);
 
 const camera = new THREE.PerspectiveCamera(55, 9 / 16, 0.1, 300);
 
-const rickshaw = buildRickshaw();
+const rickshaw = buildRickshaw(currentFlags());
 scene.add(rickshaw);
 
-const street = new Street(scene);
+const street = new Street(scene, currentFlags);
+
+// Normal maps and roughness maps only matter once something is lighting the scene; the
+// placeholder sun is replaced by the real sky once prompt 5 (HDRI sky) is built.
+const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+const sun = new THREE.DirectionalLight(0xfff2d9, 0.9);
+sun.position.set(-6, 10, 6);
+let lightsOn = false;
+function updateLighting(flags) {
+  const needed = flags.normalMap || flags.roughnessMap;
+  if (needed && !lightsOn) {
+    scene.add(ambient, sun);
+    lightsOn = true;
+  } else if (!needed && lightsOn) {
+    scene.remove(ambient, sun);
+    lightsOn = false;
+  }
+}
+
+function triggerWaveReveal() {
+  const originZ = rickshaw.position.z;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.01, 0.5, 64),
+    new THREE.MeshBasicMaterial({
+      color: 0x8fe8ff,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(0, 0.03, originZ);
+  scene.add(ring);
+  waveReveal(scene, () => originZ, (t) => {
+    ring.scale.setScalar(Math.max(0.001, t * 40));
+    ring.material.opacity = 0.9 * (1 - t);
+    if (t >= 1) {
+      scene.remove(ring);
+      ring.geometry.dispose();
+      ring.material.dispose();
+    }
+  });
+}
+
+function applyVisualFeature(on) {
+  const flags = currentFlags();
+  refreshMaterials(scene, flags);
+  updateLighting(flags);
+  if (on) triggerWaveReveal();
+}
+featureById('noise').apply = applyVisualFeature;
+featureById('normalMap').apply = applyVisualFeature;
+featureById('roughnessMap').apply = applyVisualFeature;
 
 function resize() {
   const vw = window.innerWidth;

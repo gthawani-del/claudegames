@@ -27,3 +27,5 @@ Approved exceptions:
 - World generation (`js/world.js`, `js/prng.js`) never calls `Math.random()`; it uses the seeded `mulberry32` PRNG so the same seed always builds the same street.
 - The sim advances in fixed 1/60 s steps, decoupled from the display rate.
 - `js/features.js` holds one entry per numbered prompt in the 12-prompt plan. A feature stays off, and its checkbox in the on-screen panel stays disabled, until the prompt that builds it fills in `apply` and wires it into the toggle.
+- Road, wall, canvas-hood and tyre meshes carry `userData.matKind` (and walls a `colorIndex`); `world.js`'s `refreshMaterials()` re-skins every tagged mesh in the scene graph when a toggle fires, instead of rebuilding the street. New segments spawned later read the live toggle state too, via the `getFlags` callback passed into `Street`.
+- Each of noise/normal/roughness toggles its own material channel independently (color map / normal map / roughness map), not a single "on" look — see the comment at the top of `js/materials.js`.
