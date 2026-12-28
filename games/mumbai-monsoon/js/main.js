@@ -5,9 +5,12 @@ import { getSkyEnvironment, SUN_DIRECTION } from './sky.js';
 import { updateReflection } from './reflections.js';
 import { renderWithBloom } from './bloom.js';
 import { createRain } from './rain.js';
+import { renderWithMotionBlur } from './motionblur.js';
 
 const SPEED_KMH = 60;
-const SPEED_MPS = SPEED_KMH / 3.6;
+const MOTION_BLUR_SPEED_KMH = 100;
+const BASE_FOV = 55;
+const MOTION_BLUR_FOV = 61; // +6 degrees, widened to sell the higher speed
 const STEP = 1 / 60;
 
 const canvas = document.getElementById('scene');
@@ -21,7 +24,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x202024);
 
-const camera = new THREE.PerspectiveCamera(55, 9 / 16, 0.1, 300);
+const camera = new THREE.PerspectiveCamera(BASE_FOV, 9 / 16, 0.1, 300);
 
 const rickshaw = buildRickshaw(currentFlags());
 scene.add(rickshaw);
@@ -166,6 +169,12 @@ featureById('particles').apply = (on) => {
   if (on) triggerWaveReveal();
 };
 
+featureById('motionBlur').apply = (on) => {
+  camera.fov = on ? MOTION_BLUR_FOV : BASE_FOV;
+  camera.updateProjectionMatrix();
+  if (on) triggerWaveReveal();
+};
+
 const VOLUMETRIC_FOG = new THREE.FogExp2(0x15181f, 0.022);
 featureById('volumetricLight').apply = (on) => {
   setVolumetricVisible(scene, on);
@@ -200,7 +209,8 @@ let simTime = 0; // elapsed sim seconds, advanced only in fixed STEP ticks: ever
 // system is a pure function of this value, so the same simTime always renders identically
 
 function tick() {
-  travelled -= SPEED_MPS * STEP;
+  const speedKmh = currentFlags().motionBlur ? MOTION_BLUR_SPEED_KMH : SPEED_KMH;
+  travelled -= (speedKmh / 3.6) * STEP;
   simTime += STEP;
   rickshaw.position.z = travelled;
   street.update(travelled);
@@ -221,7 +231,16 @@ function frame(now) {
   }
   const flags = currentFlags();
   if (flags.rayTracing) updateReflection(renderer, scene, camera);
-  if (flags.emissive) renderWithBloom(renderer, scene, camera);
-  else renderer.render(scene, camera);
+
+  function renderCurrent(target) {
+    if (flags.emissive) renderWithBloom(renderer, scene, camera, target);
+    else {
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+    }
+  }
+
+  if (flags.motionBlur) renderWithMotionBlur(renderer, renderCurrent);
+  else renderCurrent(null);
 }
 requestAnimationFrame(frame);

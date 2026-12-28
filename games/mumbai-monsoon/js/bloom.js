@@ -87,6 +87,12 @@ function ensureTargets(w, h) {
   currentH = h;
   [sceneTarget, brightTarget, blurTargetA, blurTargetB].forEach((t) => t && t.dispose());
   sceneTarget = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  // Without this, the base scene read back out of this target for the final composite
+  // comes out darker than a direct renderer.render(scene, camera) would (a custom render
+  // target skips the sRGB encode three.js applies for the canvas) — caught while
+  // building prompt 11's motion blur, which does the same render-to-target round trip
+  // and made the mismatch obvious next to a direct-render screenshot.
+  sceneTarget.texture.colorSpace = THREE.SRGBColorSpace;
   const bw = Math.max(1, Math.round(w / 2));
   const bh = Math.max(1, Math.round(h / 2));
   brightTarget = new THREE.WebGLRenderTarget(bw, bh, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -96,9 +102,11 @@ function ensureTargets(w, h) {
   blurMaterialV.uniforms.direction.value.set(0, 1 / bh);
 }
 
-// Renders the scene with a little bloom to the canvas. Call this instead of
-// renderer.render(scene, camera) while the emissive-lights toggle is on.
-export function renderWithBloom(renderer, scene, camera) {
+// Renders the scene with a little bloom to outputTarget (the canvas, by default).
+// Call this instead of renderer.render(scene, camera) while the emissive-lights toggle
+// is on. Pass a WebGLRenderTarget instead of the default null to composite into it
+// rather than straight onto the screen, e.g. for the motion-blur pass to read back.
+export function renderWithBloom(renderer, scene, camera, outputTarget = null) {
   // The real framebuffer size (css size * devicePixelRatio), not renderer.getSize()'s
   // css-pixel size, or the scene pass would render at a lower resolution than the
   // canvas and the whole frame — not just the bloom — would come out soft.
@@ -119,7 +127,7 @@ export function renderWithBloom(renderer, scene, camera) {
 
   compositeMaterial.uniforms.tScene.value = sceneTarget.texture;
   compositeMaterial.uniforms.tBloom.value = blurTargetB.texture;
-  renderer.setRenderTarget(null);
+  renderer.setRenderTarget(outputTarget);
   quadMesh.material = compositeMaterial;
   renderer.render(quadScene, quadCamera);
 }
