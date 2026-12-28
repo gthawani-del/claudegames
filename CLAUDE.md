@@ -10,6 +10,7 @@ Approved exceptions:
 - **Landing page redesign** (`index.html`, `games.js`, `covers/`) as Ekdum Games, approved by the project owner on 2026-12-26. It covers the banner, the Continue row and the posters. Not covered: garage, changeable controls, accounts, search.
 - **Ekdum link** (`.ekdum`) on the start screen of every game, back to the landing page, approved by the project owner on 2026-12-26.
 - **Delivery Challenge: gears and speedometer, comic falls, Vimal ki pichkari, chappal hits** (`games/delivery-challenge`), approved by the project owner on 2026-12-26.
+- **Mumbai Monsoon Race** (`games/mumbai-monsoon`), approved by the project owner on 2026-12-28 as a new game.
 
 ## Surf (`games/surf`)
 
@@ -17,3 +18,12 @@ Approved exceptions:
 - The wave formula exists twice: `js/wave.js` (physics) and the `SEA` shader in `js/render.js` (picture). Change both together, or the board leaves the water.
 - `js/wave.js` and `js/sim.js` never call `Math.random()`. The same seed and inputs must give the same score.
 - The simulation runs in fixed 1/60 s steps, whatever the display rate.
+
+## Mumbai Monsoon Race (`games/mumbai-monsoon`)
+
+- No network requests and it must open from disk, same as Surf, but this game is built on three.js (vendored in `vendor/`, not fetched from a CDN), which Surf is not.
+- `index.html` loads only `js/bundle.js`, a plain (non-module) script. `type="module"` is blocked by CORS when the file is opened as `file://`, so `js/main.js` and the other source modules are bundled into it with esbuild.
+- After editing any file under `js/` (other than `bundle.js` itself), run `./build.sh` to regenerate `js/bundle.js` before testing or committing.
+- World generation (`js/world.js`, `js/prng.js`) never calls `Math.random()`; it uses the seeded `mulberry32` PRNG so the same seed always builds the same street.
+- The sim advances in fixed 1/60 s steps, decoupled from the display rate.
+- `js/features.js` holds one entry per numbered prompt in the 12-prompt plan. A feature stays off, and its checkbox in the on-screen panel stays disabled, until the prompt that builds it fills in `apply` and wires it into the toggle.

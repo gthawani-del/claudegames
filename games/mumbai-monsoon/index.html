@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Mumbai Monsoon Race</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0a0a0c;
+        overflow: hidden;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      canvas {
+        display: block;
+      }
+      .ekdum {
+        position: absolute;
+        top: calc(12px + env(safe-area-inset-top, 0px));
+        left: calc(12px + env(safe-area-inset-left, 0px));
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 14px 0 11px;
+        border-radius: 12px;
+        background: #070b16b3;
+        color: #fff;
+        font:
+          700 15px/1 system-ui,
+          sans-serif;
+        text-decoration: none;
+      }
+      .ekdum svg {
+        height: 20px;
+      }
+      #hud {
+        position: absolute;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        left: calc(10px + env(safe-area-inset-left, 0px));
+        z-index: 2;
+        font: 12px/1.4 system-ui, sans-serif;
+        color: #ffffffa0;
+      }
+      #feature-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        background: #070b16b3;
+        border-radius: 8px;
+        padding: 6px 10px;
+      }
+      #feature-panel label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        opacity: 0.6;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="ekdum" href="../../index.html" aria-label="Ekdum Games, all games"
+      ><svg viewBox="0 0 52 40" aria-hidden="true">
+        <path fill="#ff7a14" d="M0 30h8l3-9H3zM10 38h8L30 2h-8z" />
+        <path fill="#fff" d="M22 38 33 5l19 15z" /></svg
+      >Ekdum Games</a
+    >
+    <div id="stage">
+      <canvas id="scene"></canvas>
+    </div>
+    <div id="hud"></div>
+    <script src="js/bundle.js"></script>
+  </body>
+</html>
