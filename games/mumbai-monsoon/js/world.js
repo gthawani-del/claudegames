@@ -422,7 +422,12 @@ function buildSegment(rng, zStart, flags, allowCow = true) {
   // honking or outrunning, same as the real thing.
   if (allowCow && rng() > 0.8) {
     const cow = buildCow(rng);
-    const cowX = (rng() * 2 - 1) * (ROAD_WIDTH / 2 - 1.2);
+    // Keep clear of the pavement edges: a cow spawned at the true edge of the drivable
+    // width, combined with the rickshaw+cow hit radius (1.85 m total), left less than a
+    // metre of slack at the one dodge position that could clear it — technically
+    // avoidable but read as a coin flip rather than a readable "go around". ±1.9 m
+    // guarantees a more comfortable margin at the tightest escape position.
+    const cowX = (rng() * 2 - 1) * (ROAD_WIDTH / 2 - 1.6);
     const cowZ = -4 - rng() * (SEGMENT_LENGTH - 8);
     cow.position.set(cowX, 0, cowZ);
     segment.add(cow);
@@ -446,11 +451,20 @@ export class Street {
     this.segments = [];
     this.nextZ = 0;
     this.spawnCount = 0;
+    this.lastHadCow = false;
     for (let i = 0; i < SEGMENTS_AHEAD; i++) this._spawnNext();
   }
 
   _spawnNext() {
-    const seg = buildSegment(this.rng, this.nextZ, this.getFlags(), this.spawnCount >= SAFE_START_SEGMENTS);
+    // Never two cows in a row: each is an independent ~1-in-5 roll, so back-to-back
+    // segments both rolling a cow (on opposite sides of the road, since each cow's x is
+    // its own independent draw) would force a full-width dodge immediately followed by
+    // another one in the other direction, in well under 2 seconds of travel at 60 km/h.
+    // Found this exact pairing while testing the deterministic seed; one guaranteed
+    // cow-free segment between any two cows gives a dodge time to actually complete.
+    const allowCow = this.spawnCount >= SAFE_START_SEGMENTS && !this.lastHadCow;
+    const seg = buildSegment(this.rng, this.nextZ, this.getFlags(), allowCow);
+    this.lastHadCow = seg.userData.cows.length > 0;
     this.scene.add(seg);
     this.segments.push(seg);
     this.nextZ -= SEGMENT_LENGTH;

@@ -20,7 +20,11 @@ const STEP = 1 / 60;
 // it), clamped so the body stays clear of the pavement edge (road half-width 3.5m, body
 // half-width 0.675m).
 const STEER_RANGE = 2.5;
-const STEER_LERP = 6; // per second, applied as 1 - exp(-STEER_LERP*dt) each tick
+// A cow is instant death, so steering needs to feel crisp enough for a genuine
+// emergency dodge, not just a lazy lane change: 6/s (a ~170ms time constant) read as
+// sluggish when a cow was already close by the time it became visible. 9/s halves that
+// to ~110ms while still reading as momentum rather than a teleport.
+const STEER_LERP = 9; // per second, applied as 1 - exp(-STEER_LERP*dt) each tick
 const KEY_STEER_SPEED = 3.2; // m/s while a steering key is held
 
 // The "meter" is the score: a fare that only ever climbs, same joke as the real thing.
