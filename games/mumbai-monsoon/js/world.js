@@ -9,6 +9,7 @@ import {
   getBodyMaterial,
 } from './materials.js';
 import { makeContactShadow } from './ao.js';
+import { createBeam } from './volumetric.js';
 
 // The rickshaw drives along -Z. The base look is flat colours (MeshBasicMaterial, no
 // lights, no shadows); road, wall, hood and tyre meshes are tagged with userData.matKind
@@ -51,6 +52,16 @@ export function setEmissiveVisible(scene, on) {
   });
 }
 
+// Light beams (prompt 10) are tagged separately from the bulbs/signs they come from
+// (prompt 8's isEmissive): each toggle stays independent, so a lamp's bulb can be lit
+// with no visible beam, or (an odd but harmless edge case) a beam can show with its
+// bulb off, exactly like every other pair of toggles in this game.
+export function setVolumetricVisible(scene, on) {
+  scene.traverse((obj) => {
+    if (obj.userData && obj.userData.isVolumetric) obj.visible = on;
+  });
+}
+
 const EMISSIVE = {
   lamp: 0xffd9a0,
   neon: [0xff2d95, 0x29e0ff, 0xffe600],
@@ -77,6 +88,14 @@ function buildStreetLamp(flags) {
   const light = new THREE.PointLight(EMISSIVE.lamp, 3.5, 11, 2);
   light.position.y = 3.2;
   group.add(light);
+
+  // Beam cone: apex at the bulb, widening straight down toward the road (a street lamp's
+  // light pools on the ground below it, not a long horizontal throw like a headlight).
+  const beam = createBeam({ color: EMISSIVE.lamp, opacity: 0.1, length: 3.1, radius: 1.3 });
+  beam.userData.isVolumetric = true;
+  beam.visible = !!flags.volumetricLight;
+  beam.position.y = 3.2 - 1.55;
+  group.add(beam);
 
   return group;
 }
@@ -124,6 +143,45 @@ function buildWindows(rng, width, height, depth, side) {
     }
   }
   group.userData.facadeX = side === 1 ? -width / 2 : width / 2;
+  return group;
+}
+
+// Headlights don't exist before this prompt (prompt 8 only names shop signs, neon,
+// windows, street lamps and tail lights) — built here, gated on volumetricLight alone,
+// since nothing earlier ever turns a headlight bulb on without its beam.
+function buildHeadlights() {
+  const group = new THREE.Group();
+  group.userData.isVolumetric = true;
+  group.visible = false;
+
+  const headlightZ = -1.24; // the body's leading face, direction of travel
+  for (const x of [-0.45, 0.45]) {
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.1, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfff6d9 }),
+    );
+    bulb.position.set(x, 0.55, headlightZ);
+    group.add(bulb);
+
+    const spot = new THREE.SpotLight(0xfff6d9, 2.2, 14, Math.PI / 7, 0.6, 1.2);
+    spot.position.set(x, 0.55, headlightZ);
+    const target = new THREE.Object3D();
+    target.position.set(x, 0.3, headlightZ - 10);
+    group.add(target);
+    spot.target = target;
+    group.add(spot);
+
+    // ConeGeometry's own apex sits at local +Y; rotating -90deg about X turns that into
+    // -Z (the direction of travel), so the apex (bright end) lands on the bulb and the
+    // cone opens up forward along the road. The mesh's own origin sits half the cone's
+    // length *behind* the bulb to compensate.
+    const beamLength = 9;
+    const beam = createBeam({ color: 0xfff6d9, opacity: 0.16, length: beamLength, radius: 1.5 });
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(x, 0.55, headlightZ + beamLength / 2);
+    group.add(beam);
+  }
+
   return group;
 }
 
@@ -209,6 +267,10 @@ export function buildRickshaw(flags) {
   const tailLights = buildTailLights();
   tailLights.visible = !!flags.emissive;
   group.add(tailLights);
+
+  const headlights = buildHeadlights();
+  headlights.visible = !!flags.volumetricLight;
+  group.add(headlights);
 
   return group;
 }

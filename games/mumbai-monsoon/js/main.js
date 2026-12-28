@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { Street, buildRickshaw, refreshMaterials, setAOVisible, setEmissiveVisible } from './world.js';
+import { Street, buildRickshaw, refreshMaterials, setAOVisible, setEmissiveVisible, setVolumetricVisible } from './world.js';
 import { buildFeaturePanel, featureById, currentFlags, waveReveal } from './features.js';
 import { getSkyEnvironment, SUN_DIRECTION } from './sky.js';
 import { updateReflection } from './reflections.js';
@@ -163,6 +163,13 @@ featureById('emissive').apply = (on) => {
 
 featureById('particles').apply = (on) => {
   rain.group.visible = on;
+  if (on) triggerWaveReveal();
+};
+
+const VOLUMETRIC_FOG = new THREE.FogExp2(0x15181f, 0.022);
+featureById('volumetricLight').apply = (on) => {
+  setVolumetricVisible(scene, on);
+  scene.fog = on ? VOLUMETRIC_FOG : null;
   if (on) triggerWaveReveal();
 };
 
