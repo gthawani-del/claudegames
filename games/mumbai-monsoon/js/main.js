@@ -4,6 +4,7 @@ import { buildFeaturePanel, featureById, currentFlags, waveReveal } from './feat
 import { getSkyEnvironment, SUN_DIRECTION } from './sky.js';
 import { updateReflection } from './reflections.js';
 import { renderWithBloom } from './bloom.js';
+import { createRain } from './rain.js';
 
 const SPEED_KMH = 60;
 const SPEED_MPS = SPEED_KMH / 3.6;
@@ -26,6 +27,10 @@ const rickshaw = buildRickshaw(currentFlags());
 scene.add(rickshaw);
 
 const street = new Street(scene, currentFlags);
+
+const rain = createRain();
+rain.group.visible = !!currentFlags().particles;
+scene.add(rain.group);
 
 // Normal maps and roughness maps only matter once something is lighting the scene. Below
 // the HDRI sky (prompt 5) this is just a flat placeholder ambient+sun; once the sky is on,
@@ -156,6 +161,11 @@ featureById('emissive').apply = (on) => {
   applyVisualFeature(on);
 };
 
+featureById('particles').apply = (on) => {
+  rain.group.visible = on;
+  if (on) triggerWaveReveal();
+};
+
 function resize() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -179,12 +189,16 @@ buildFeaturePanel(document.getElementById('hud'));
 let travelled = 0;
 let acc = 0;
 let lastTime = performance.now();
+let simTime = 0; // elapsed sim seconds, advanced only in fixed STEP ticks: every particle
+// system is a pure function of this value, so the same simTime always renders identically
 
 function tick() {
   travelled -= SPEED_MPS * STEP;
+  simTime += STEP;
   rickshaw.position.z = travelled;
   street.update(travelled);
   updateSunPosition();
+  if (currentFlags().particles) rain.update(simTime, rickshaw.position);
 
   camera.position.set(0, rickshaw.position.y + 2.5, rickshaw.position.z + 5.5);
   camera.lookAt(0, rickshaw.position.y + 0.9, rickshaw.position.z - 8);
