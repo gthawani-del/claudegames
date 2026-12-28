@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { Street, buildRickshaw, refreshMaterials, setAOVisible } from './world.js';
 import { buildFeaturePanel, featureById, currentFlags, waveReveal } from './features.js';
+import { getSkyEnvironment, SUN_DIRECTION } from './sky.js';
 
 const SPEED_KMH = 60;
 const SPEED_MPS = SPEED_KMH / 3.6;
@@ -21,21 +22,35 @@ scene.add(rickshaw);
 
 const street = new Street(scene, currentFlags);
 
-// Normal maps and roughness maps only matter once something is lighting the scene; the
-// placeholder sun is replaced by the real sky once prompt 5 (HDRI sky) is built.
-const ambient = new THREE.AmbientLight(0xffffff, 0.55);
-const sun = new THREE.DirectionalLight(0xfff2d9, 0.9);
-sun.position.set(-6, 10, 6);
-let lightsOn = false;
+// Normal maps and roughness maps only matter once something is lighting the scene. Below
+// the HDRI sky (prompt 5) this is just a flat placeholder ambient+sun; once the sky is on,
+// it replaces the placeholder as the scene's actual light source (image-based lighting).
+const placeholderAmbient = new THREE.AmbientLight(0xffffff, 0.55);
+const placeholderSun = new THREE.DirectionalLight(0xfff2d9, 0.9);
+placeholderSun.position.set(-6, 10, 6);
+const skySun = new THREE.DirectionalLight(0xffdcb0, 1.1);
+skySun.position.copy(SUN_DIRECTION).multiplyScalar(50);
+
+let lightRig = 'none'; // 'none' | 'placeholder' | 'sky'
 function updateLighting(flags) {
-  const needed = flags.normalMap || flags.roughnessMap;
-  if (needed && !lightsOn) {
-    scene.add(ambient, sun);
-    lightsOn = true;
-  } else if (!needed && lightsOn) {
-    scene.remove(ambient, sun);
-    lightsOn = false;
+  const wantRig = flags.hdriSky ? 'sky' : flags.normalMap || flags.roughnessMap ? 'placeholder' : 'none';
+  if (wantRig === lightRig) return;
+
+  if (lightRig === 'placeholder') scene.remove(placeholderAmbient, placeholderSun);
+  else if (lightRig === 'sky') {
+    scene.remove(skySun);
+    scene.environment = null;
+    scene.background = new THREE.Color(0x202024);
   }
+
+  if (wantRig === 'placeholder') scene.add(placeholderAmbient, placeholderSun);
+  else if (wantRig === 'sky') {
+    const sky = getSkyEnvironment(renderer);
+    scene.environment = sky.envMap;
+    scene.background = sky.background;
+    scene.add(skySun);
+  }
+  lightRig = wantRig;
 }
 
 function triggerWaveReveal() {
@@ -73,6 +88,7 @@ function applyVisualFeature(on) {
 featureById('noise').apply = applyVisualFeature;
 featureById('normalMap').apply = applyVisualFeature;
 featureById('roughnessMap').apply = applyVisualFeature;
+featureById('hdriSky').apply = applyVisualFeature;
 
 featureById('ao').apply = (on) => {
   setAOVisible(scene, on);

@@ -5,17 +5,25 @@ import { buildRoadTextures, buildWallTextures, buildHoodTextures } from './noise
 //   noise         -> the colour/albedo map (road, walls)
 //   normalMap     -> normal map (road, walls, canvas hood)
 //   roughnessMap  -> puddle/wet-asphalt roughness map (road) + a flat 0.9 on tyres
+//   hdriSky       -> the scene has a real light source at all (IBL from the sky)
 // A material is only rebuilt from MeshBasicMaterial to MeshStandardMaterial (lit) once
-// a lighting-dependent channel (normalMap or roughnessMap) is on.
+// something can actually light it: a lighting-dependent channel (normalMap,
+// roughnessMap) or the sky itself. Flat colours stay flat until then.
 
 export const WALL_COLORS = [0xb8763f, 0xaa4a3d, 0x7d8a6b, 0xc9a24b, 0x5f6e80, 0xb5563e];
 const FLAT_ROAD = 0x2b2b2e;
 const FLAT_HOOD = 0x1a1a1a;
+const FLAT_BODY = 0xf6c90e;
+const FLAT_WHEEL = 0x171717;
 const SEED = 20261228;
+
+function isLit(flags) {
+  return flags.normalMap || flags.roughnessMap || flags.hdriSky;
+}
 
 const cache = {};
 function flagsKey(flags) {
-  return `${flags.noise ? 1 : 0}${flags.normalMap ? 1 : 0}${flags.roughnessMap ? 1 : 0}`;
+  return `${flags.noise ? 1 : 0}${flags.normalMap ? 1 : 0}${flags.roughnessMap ? 1 : 0}${flags.hdriSky ? 1 : 0}`;
 }
 function cacheKey(kind, flags, extra = '') {
   return `${kind}:${flagsKey(flags)}:${extra}`;
@@ -29,7 +37,7 @@ function getRoadTex() {
 export function getRoadMaterial(flags) {
   const k = cacheKey('road', flags);
   if (cache[k]) return cache[k];
-  const lit = flags.normalMap || flags.roughnessMap;
+  const lit = isLit(flags);
   let mat;
   if (!flags.noise && !lit) {
     mat = new THREE.MeshBasicMaterial({ color: FLAT_ROAD });
@@ -64,7 +72,7 @@ function getWallTex(colorIndex) {
 export function getWallMaterial(colorIndex, flags) {
   const k = cacheKey('wall', flags, colorIndex);
   if (cache[k]) return cache[k];
-  const lit = flags.normalMap;
+  const lit = isLit(flags);
   let mat;
   if (!flags.noise && !lit) {
     mat = new THREE.MeshBasicMaterial({ color: WALL_COLORS[colorIndex] });
@@ -75,11 +83,13 @@ export function getWallMaterial(colorIndex, flags) {
     mat = new THREE.MeshStandardMaterial({
       color: flags.noise ? 0xffffff : WALL_COLORS[colorIndex],
       map: flags.noise ? tex.color : null,
-      normalMap: tex.normal,
-      normalScale: new THREE.Vector2(0.8, 0.8),
       roughness: 0.85,
       metalness: 0,
     });
+    if (flags.normalMap) {
+      mat.normalMap = tex.normal;
+      mat.normalScale = new THREE.Vector2(0.8, 0.8);
+    }
   }
   cache[k] = mat;
   return mat;
@@ -93,16 +103,13 @@ function getHoodTex() {
 export function getHoodMaterial(flags) {
   const k = cacheKey('hood', flags);
   if (cache[k]) return cache[k];
+  const lit = isLit(flags);
   let mat;
-  if (!flags.normalMap) {
+  if (!lit) {
     mat = new THREE.MeshBasicMaterial({ color: FLAT_HOOD });
   } else {
-    mat = new THREE.MeshStandardMaterial({
-      color: FLAT_HOOD,
-      normalMap: getHoodTex().normal,
-      roughness: 0.9,
-      metalness: 0,
-    });
+    mat = new THREE.MeshStandardMaterial({ color: FLAT_HOOD, roughness: 0.9, metalness: 0 });
+    if (flags.normalMap) mat.normalMap = getHoodTex().normal;
   }
   cache[k] = mat;
   return mat;
@@ -111,9 +118,21 @@ export function getHoodMaterial(flags) {
 export function getWheelMaterial(flags) {
   const k = cacheKey('wheel', flags);
   if (cache[k]) return cache[k];
-  const mat = flags.roughnessMap
-    ? new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.9, metalness: 0 })
-    : new THREE.MeshBasicMaterial({ color: 0x171717 });
+  const lit = isLit(flags);
+  const mat = lit
+    ? new THREE.MeshStandardMaterial({ color: FLAT_WHEEL, roughness: flags.roughnessMap ? 0.9 : 0.7, metalness: 0 })
+    : new THREE.MeshBasicMaterial({ color: FLAT_WHEEL });
+  cache[k] = mat;
+  return mat;
+}
+
+export function getBodyMaterial(flags) {
+  const k = cacheKey('body', flags);
+  if (cache[k]) return cache[k];
+  const lit = isLit(flags);
+  const mat = lit
+    ? new THREE.MeshStandardMaterial({ color: FLAT_BODY, roughness: 0.5, metalness: 0.05 })
+    : new THREE.MeshBasicMaterial({ color: FLAT_BODY });
   cache[k] = mat;
   return mat;
 }

@@ -1,6 +1,13 @@
 import * as THREE from '../vendor/three.module.js';
 import { mulberry32 } from './prng.js';
-import { WALL_COLORS, getRoadMaterial, getWallMaterial, getHoodMaterial, getWheelMaterial } from './materials.js';
+import {
+  WALL_COLORS,
+  getRoadMaterial,
+  getWallMaterial,
+  getHoodMaterial,
+  getWheelMaterial,
+  getBodyMaterial,
+} from './materials.js';
 import { makeContactShadow } from './ao.js';
 
 // The rickshaw drives along -Z. The base look is flat colours (MeshBasicMaterial, no
@@ -17,7 +24,6 @@ const PALETTE = {
   pavement: 0x6e6a60,
   awning: [0xd13b3b, 0x2f7a5e, 0xc98a1f],
   stall: 0x8a5a2b,
-  rickshawBody: 0xf6c90e,
   rickshawTrim: 0x111111,
 };
 
@@ -29,6 +35,7 @@ export function refreshMaterials(scene, flags) {
     else if (kind === 'wall') obj.material = getWallMaterial(obj.userData.colorIndex, flags);
     else if (kind === 'hood') obj.material = getHoodMaterial(flags);
     else if (kind === 'wheel') obj.material = getWheelMaterial(flags);
+    else if (kind === 'body') obj.material = getBodyMaterial(flags);
   });
 }
 
@@ -41,10 +48,8 @@ export function setAOVisible(scene, on) {
 export function buildRickshaw(flags) {
   const group = new THREE.Group();
 
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(1.35, 1.05, 2.5),
-    new THREE.MeshBasicMaterial({ color: PALETTE.rickshawBody }),
-  );
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.05, 2.5), getBodyMaterial(flags));
+  body.userData.matKind = 'body';
   body.position.y = 0.85;
   group.add(body);
 

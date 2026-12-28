@@ -36,7 +36,7 @@ function sampleLattice(grid, gridSize, x, y) {
 }
 
 // octaves: [{ grid, weight }] — several noise sizes layered together (fbm).
-function makeFbm(seed, octaves) {
+export function makeFbm(seed, octaves) {
   const lattices = octaves.map((o, i) => ({
     grid: buildLattice(seed + i * 977 + 1, o.grid),
     gridSize: o.grid,
