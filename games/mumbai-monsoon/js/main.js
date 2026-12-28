@@ -1,8 +1,9 @@
 import * as THREE from '../vendor/three.module.js';
-import { Street, buildRickshaw, refreshMaterials, setAOVisible } from './world.js';
+import { Street, buildRickshaw, refreshMaterials, setAOVisible, setEmissiveVisible } from './world.js';
 import { buildFeaturePanel, featureById, currentFlags, waveReveal } from './features.js';
 import { getSkyEnvironment, SUN_DIRECTION } from './sky.js';
 import { updateReflection } from './reflections.js';
+import { renderWithBloom } from './bloom.js';
 
 const SPEED_KMH = 60;
 const SPEED_MPS = SPEED_KMH / 3.6;
@@ -56,10 +57,21 @@ const skySun = new THREE.DirectionalLight(0xffdcb0, 1.1);
 configureSunShadow(skySun);
 
 let lightRig = 'none'; // 'none' | 'placeholder' | 'sky'
+let skyVariant = null;
+function applySky(variant) {
+  const sky = getSkyEnvironment(renderer, variant);
+  scene.environment = sky.envMap;
+  scene.background = sky.background;
+  skyVariant = variant;
+}
+
+const DUSK_BG = new THREE.Color(0x0a0e1a);
+const PLACEHOLDER_BG = new THREE.Color(0x202024);
+
 function updateLighting(flags) {
   const wantRig = flags.hdriSky
     ? 'sky'
-    : flags.normalMap || flags.roughnessMap || flags.softShadows || flags.rayTracing
+    : flags.normalMap || flags.roughnessMap || flags.softShadows || flags.rayTracing || flags.emissive
       ? 'placeholder'
       : 'none';
   if (wantRig !== lightRig) {
@@ -67,18 +79,23 @@ function updateLighting(flags) {
     else if (lightRig === 'sky') {
       scene.remove(skySun);
       scene.environment = null;
-      scene.background = new THREE.Color(0x202024);
     }
 
     if (wantRig === 'placeholder') scene.add(placeholderAmbient, placeholderSun);
-    else if (wantRig === 'sky') {
-      const sky = getSkyEnvironment(renderer);
-      scene.environment = sky.envMap;
-      scene.background = sky.background;
-      scene.add(skySun);
-    }
+    else if (wantRig === 'sky') scene.add(skySun);
     lightRig = wantRig;
   }
+
+  // Prompt 8 (emissiveLights) drops the sky to blue hour: a dim, deep-blue dusk so shop
+  // signs, lamps and tail lights read as the scene's own light sources. Applies whichever
+  // rig is active (a second HDRI variant for 'sky', a flat tint for 'placeholder'/'none').
+  if (lightRig === 'sky') {
+    const wantVariant = flags.emissive ? 'blueHour' : 'sunset';
+    if (wantVariant !== skyVariant) applySky(wantVariant);
+  } else {
+    scene.background = flags.emissive ? DUSK_BG : PLACEHOLDER_BG;
+  }
+
   placeholderSun.castShadow = flags.softShadows;
   skySun.castShadow = flags.softShadows;
 }
@@ -134,6 +151,11 @@ featureById('ao').apply = (on) => {
   if (on) triggerWaveReveal();
 };
 
+featureById('emissive').apply = (on) => {
+  setEmissiveVisible(scene, on);
+  applyVisualFeature(on);
+};
+
 function resize() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -176,7 +198,9 @@ function frame(now) {
     tick();
     acc -= STEP * 1000;
   }
-  if (currentFlags().rayTracing) updateReflection(renderer, scene, camera);
-  renderer.render(scene, camera);
+  const flags = currentFlags();
+  if (flags.rayTracing) updateReflection(renderer, scene, camera);
+  if (flags.emissive) renderWithBloom(renderer, scene, camera);
+  else renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

@@ -9,7 +9,34 @@ const SKY_SEED = 20261228 + 55001;
 // Low, ahead and to the left of the camera (camera looks down -Z).
 export const SUN_DIRECTION = new THREE.Vector3(-0.55, 0.22, -0.8).normalize();
 
-function buildSkyCanvas(width, height) {
+// Two palettes share the same sun direction, cloud shapes and horizon-glow maths; only
+// the colours and the glow/underlight strength differ. 'sunset' is the prompt-5 look;
+// 'blueHour' is prompt 8's dim, deep-blue dusk, dark enough that emissive lights (shop
+// signs, lamps, tail lights) read as the scene's own light sources instead of a sky glow.
+const PALETTES = {
+  sunset: {
+    zenith: [14, 13, 16],
+    horizon: [120, 90, 110],
+    nearHorizon: [22, 26, 48],
+    glowColor: [180, 90, 30],
+    glowStrength: 1,
+    cloudLit: [230, 150, 110],
+    cloudDark: [50, 45, 60],
+    cloudUnderlightStrength: 1,
+  },
+  blueHour: {
+    zenith: [5, 7, 18],
+    horizon: [20, 24, 46],
+    nearHorizon: [10, 13, 28],
+    glowColor: [90, 55, 40],
+    glowStrength: 0.35,
+    cloudLit: [70, 60, 70],
+    cloudDark: [12, 13, 22],
+    cloudUnderlightStrength: 0.4,
+  },
+};
+
+function buildSkyCanvas(width, height, palette) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -44,19 +71,19 @@ function buildSkyCanvas(width, height) {
       let r, g, b;
       if (dirY > -0.05) {
         const horizonT = THREE.MathUtils.clamp(1 - Math.abs(dirY) * 2.2, 0, 1);
-        r = 22 + (120 - 22) * horizonT;
-        g = 26 + (90 - 26) * horizonT;
-        b = 48 + (110 - 48) * horizonT;
+        r = palette.nearHorizon[0] + (palette.horizon[0] - palette.nearHorizon[0]) * horizonT;
+        g = palette.nearHorizon[1] + (palette.horizon[1] - palette.nearHorizon[1]) * horizonT;
+        b = palette.nearHorizon[2] + (palette.horizon[2] - palette.nearHorizon[2]) * horizonT;
       } else {
-        r = 14;
-        g = 13;
-        b = 16;
+        [r, g, b] = palette.zenith;
       }
 
-      const glow = Math.exp(-sunAngle * sunAngle * 10) * 1.4 + Math.exp(-sunAngle * sunAngle * 2.2) * 0.5;
-      r += glow * 180;
-      g += glow * 90;
-      b += glow * 30;
+      const glow =
+        (Math.exp(-sunAngle * sunAngle * 10) * 1.4 + Math.exp(-sunAngle * sunAngle * 2.2) * 0.5) *
+        palette.glowStrength;
+      r += glow * palette.glowColor[0];
+      g += glow * palette.glowColor[1];
+      b += glow * palette.glowColor[2];
 
       if (dirY > -0.05) {
         const cloud = cloudNoise(u, v * 0.6 + 0.1);
@@ -65,12 +92,12 @@ function buildSkyCanvas(width, height) {
         cloudDensity = Math.min(1, cloudDensity);
         if (cloudDensity > 0.02) {
           // Clouds lit from below: warmer/brighter toward the horizon and the sun side.
-          const underlight = THREE.MathUtils.clamp((0.5 - dirY) * 1.2, 0, 1);
+          const underlight = THREE.MathUtils.clamp((0.5 - dirY) * 1.2, 0, 1) * palette.cloudUnderlightStrength;
           const sunBoost = Math.exp(-sunAngle * sunAngle * 3);
           const lit = THREE.MathUtils.clamp(underlight * (0.5 + 0.5 * sunBoost), 0, 1);
-          const cr = 50 + (230 - 50) * lit;
-          const cg = 45 + (150 - 45) * lit;
-          const cb = 60 + (110 - 60) * lit;
+          const cr = palette.cloudDark[0] + (palette.cloudLit[0] - palette.cloudDark[0]) * lit;
+          const cg = palette.cloudDark[1] + (palette.cloudLit[1] - palette.cloudDark[1]) * lit;
+          const cb = palette.cloudDark[2] + (palette.cloudLit[2] - palette.cloudDark[2]) * lit;
           r = r * (1 - cloudDensity) + cr * cloudDensity;
           g = g * (1 - cloudDensity) + cg * cloudDensity;
           b = b * (1 - cloudDensity) + cb * cloudDensity;
@@ -88,11 +115,11 @@ function buildSkyCanvas(width, height) {
   return canvas;
 }
 
-let cached = null;
+const cached = {};
 
-export function getSkyEnvironment(renderer) {
-  if (cached) return cached;
-  const tex = new THREE.CanvasTexture(buildSkyCanvas(1024, 512));
+export function getSkyEnvironment(renderer, variant = 'sunset') {
+  if (cached[variant]) return cached[variant];
+  const tex = new THREE.CanvasTexture(buildSkyCanvas(1024, 512, PALETTES[variant]));
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -101,6 +128,6 @@ export function getSkyEnvironment(renderer) {
   const target = pmrem.fromEquirectangular(tex);
   pmrem.dispose();
 
-  cached = { background: tex, envMap: target.texture };
-  return cached;
+  cached[variant] = { background: tex, envMap: target.texture };
+  return cached[variant];
 }

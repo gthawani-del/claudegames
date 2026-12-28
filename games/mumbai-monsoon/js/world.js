@@ -45,6 +45,108 @@ export function setAOVisible(scene, on) {
   });
 }
 
+export function setEmissiveVisible(scene, on) {
+  scene.traverse((obj) => {
+    if (obj.userData && obj.userData.isEmissive) obj.visible = on;
+  });
+}
+
+const EMISSIVE = {
+  lamp: 0xffd9a0,
+  neon: [0xff2d95, 0x29e0ff, 0xffe600],
+  window: 0xffdf8a,
+  tailLight: 0xff1a1a,
+};
+
+function buildStreetLamp(flags) {
+  const group = new THREE.Group();
+  group.userData.isEmissive = true;
+  group.visible = !!flags.emissive;
+
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.07, 3.2, 6),
+    new THREE.MeshBasicMaterial({ color: 0x24221d }),
+  );
+  pole.position.y = 1.6;
+  group.add(pole);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: EMISSIVE.lamp }));
+  head.position.y = 3.25;
+  group.add(head);
+
+  const light = new THREE.PointLight(EMISSIVE.lamp, 3.5, 11, 2);
+  light.position.y = 3.2;
+  group.add(light);
+
+  return group;
+}
+
+function buildNeonSign(rng, width) {
+  const group = new THREE.Group();
+  group.userData.isEmissive = true;
+  group.visible = false;
+  const color = EMISSIVE.neon[Math.floor(rng() * EMISSIVE.neon.length)];
+
+  const sign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.1, 0.45, width * 0.7),
+    new THREE.MeshBasicMaterial({ color }),
+  );
+  group.add(sign);
+
+  const light = new THREE.PointLight(color, 2.2, 7, 2);
+  group.add(light);
+
+  return group;
+}
+
+// Windows on a building's road-facing facade (the face toward x = 0). The facade spans
+// `depth` x `height`; `side` (-1 left / +1 right) decides which face that is and which
+// way it points, since a building's width axis runs along X but its road-facing side is
+// its Z (depth) face.
+function buildWindows(rng, width, height, depth, side) {
+  const group = new THREE.Group();
+  group.userData.isEmissive = true;
+  group.visible = false;
+  group.rotation.y = -side * (Math.PI / 2);
+
+  const rows = Math.max(1, Math.floor((height - 1) / 1.4));
+  const cols = Math.max(1, Math.floor((depth - 1) / 1.1));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (rng() > 0.55) continue;
+      const t = -depth / 2 + 0.7 + c * 1.1;
+      const win = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.55, 0.7),
+        new THREE.MeshBasicMaterial({ color: EMISSIVE.window }),
+      );
+      win.position.set(t * side, 1 + r * 1.4, 0.02);
+      group.add(win);
+    }
+  }
+  group.userData.facadeX = side === 1 ? -width / 2 : width / 2;
+  return group;
+}
+
+function buildTailLights() {
+  const group = new THREE.Group();
+  group.userData.isEmissive = true;
+  group.visible = false;
+
+  for (const x of [-0.5, 0.5]) {
+    const lamp = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.14, 0.06),
+      new THREE.MeshBasicMaterial({ color: EMISSIVE.tailLight }),
+    );
+    lamp.position.set(x, 0.75, 1.27);
+    group.add(lamp);
+  }
+  const light = new THREE.PointLight(EMISSIVE.tailLight, 1.2, 5, 2);
+  light.position.set(0, 0.6, 1.6);
+  group.add(light);
+
+  return group;
+}
+
 export function buildRickshaw(flags) {
   const group = new THREE.Group();
 
@@ -104,6 +206,10 @@ export function buildRickshaw(flags) {
   shadow.position.set(0, 0.006, 0.1);
   group.add(shadow);
 
+  const tailLights = buildTailLights();
+  tailLights.visible = !!flags.emissive;
+  group.add(tailLights);
+
   return group;
 }
 
@@ -157,6 +263,11 @@ function buildSegment(rng, zStart, flags) {
       buildingShadow.position.set(x, 0.006, buildingZ);
       segment.add(buildingShadow);
 
+      const windows = buildWindows(rng, width, height, depth, side);
+      windows.visible = !!flags.emissive;
+      windows.position.set(x + windows.userData.facadeX, 0, buildingZ);
+      segment.add(windows);
+
       if (rng() > 0.4) {
         const frontX = side * (ROAD_WIDTH / 2 + 1.9 + width + 0.5);
         const frontZ = z - depth / 2;
@@ -181,10 +292,26 @@ function buildSegment(rng, zStart, flags) {
         const stallShadow = makeContactShadow(1, flags.ao);
         stallShadow.position.set(frontX, 0.006, frontZ);
         segment.add(stallShadow);
+
+        if (rng() > 0.75) {
+          const neon = buildNeonSign(rng, width);
+          neon.visible = !!flags.emissive;
+          neon.position.set(frontX + side * 0.5, 2.0, frontZ);
+          segment.add(neon);
+        }
       }
 
       z -= width + 0.6 + rng() * 1.5;
     }
+
+    // One street lamp per side per segment (kept sparse: each is a real PointLight, and
+    // too many active at once would both look wrong and cost real shader time). Sits
+    // right at the curb, between the road and the tree line, so the trees' canopy
+    // (prompt 6) doesn't swallow the lamp head.
+    const lampX = side * (ROAD_WIDTH / 2 + 0.3);
+    const lamp = buildStreetLamp(flags);
+    lamp.position.set(lampX, 0, -SEGMENT_LENGTH / 2);
+    segment.add(lamp);
 
     // Trees along the pavement edge, close enough to the road that their low-sun shade
     // sweeps across it.
