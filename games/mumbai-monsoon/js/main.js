@@ -6,6 +6,7 @@ import { updateReflection } from './reflections.js';
 import { renderWithBloom } from './bloom.js';
 import { createRain } from './rain.js';
 import { renderWithMotionBlur } from './motionblur.js';
+import { renderWithColorGrade } from './colorgrade.js';
 
 const SPEED_KMH = 60;
 const MOTION_BLUR_SPEED_KMH = 100;
@@ -175,6 +176,10 @@ featureById('motionBlur').apply = (on) => {
   if (on) triggerWaveReveal();
 };
 
+featureById('colorGrade').apply = (on) => {
+  if (on) triggerWaveReveal();
+};
+
 const VOLUMETRIC_FOG = new THREE.FogExp2(0x15181f, 0.022);
 featureById('volumetricLight').apply = (on) => {
   setVolumetricVisible(scene, on);
@@ -240,7 +245,12 @@ function frame(now) {
     }
   }
 
-  if (flags.motionBlur) renderWithMotionBlur(renderer, renderCurrent);
-  else renderCurrent(null);
+  function renderPreGrade(target) {
+    if (flags.motionBlur) renderWithMotionBlur(renderer, renderCurrent, undefined, target);
+    else renderCurrent(target);
+  }
+
+  if (flags.colorGrade) renderWithColorGrade(renderer, renderPreGrade, simTime);
+  else renderPreGrade(null);
 }
 requestAnimationFrame(frame);

@@ -81,7 +81,7 @@ function runPass(renderer, material, target) {
 // bloomed. decay is roughly "how much of a ~0.6-frame shutter's worth of trailing
 // history survives into this frame"; tuned by eye against the actual screenshots
 // rather than derived from the shutter fraction algebraically.
-export function renderWithMotionBlur(renderer, renderCurrentFrame, decay = 0.55) {
+export function renderWithMotionBlur(renderer, renderCurrentFrame, decay = 0.55, outputTarget = null) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   ensureTargets(size.x, size.y);
 
@@ -92,7 +92,7 @@ export function renderWithMotionBlur(renderer, renderCurrentFrame, decay = 0.55)
     // while the feedback buffer fills in over the first few frames.
     passthroughMaterial.uniforms.tInput.value = sceneTarget.texture;
     runPass(renderer, passthroughMaterial, historyA);
-    runPass(renderer, passthroughMaterial, null);
+    runPass(renderer, passthroughMaterial, outputTarget);
     primed = true;
     return;
   }
@@ -101,7 +101,7 @@ export function renderWithMotionBlur(renderer, renderCurrentFrame, decay = 0.55)
   blendMaterial.uniforms.tHistory.value = historyA.texture;
   blendMaterial.uniforms.decay.value = decay;
   runPass(renderer, blendMaterial, historyB);
-  runPass(renderer, blendMaterial, null);
+  runPass(renderer, blendMaterial, outputTarget);
 
   const swap = historyA;
   historyA = historyB;
