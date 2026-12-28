@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { Street, buildRickshaw, refreshMaterials } from './world.js';
+import { Street, buildRickshaw, refreshMaterials, setAOVisible } from './world.js';
 import { buildFeaturePanel, featureById, currentFlags, waveReveal } from './features.js';
 
 const SPEED_KMH = 60;
@@ -73,6 +73,11 @@ function applyVisualFeature(on) {
 featureById('noise').apply = applyVisualFeature;
 featureById('normalMap').apply = applyVisualFeature;
 featureById('roughnessMap').apply = applyVisualFeature;
+
+featureById('ao').apply = (on) => {
+  setAOVisible(scene, on);
+  if (on) triggerWaveReveal();
+};
 
 function resize() {
   const vw = window.innerWidth;

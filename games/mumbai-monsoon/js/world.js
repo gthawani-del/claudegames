@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { mulberry32 } from './prng.js';
 import { WALL_COLORS, getRoadMaterial, getWallMaterial, getHoodMaterial, getWheelMaterial } from './materials.js';
+import { makeContactShadow } from './ao.js';
 
 // The rickshaw drives along -Z. The base look is flat colours (MeshBasicMaterial, no
 // lights, no shadows); road, wall, hood and tyre meshes are tagged with userData.matKind
@@ -28,6 +29,12 @@ export function refreshMaterials(scene, flags) {
     else if (kind === 'wall') obj.material = getWallMaterial(obj.userData.colorIndex, flags);
     else if (kind === 'hood') obj.material = getHoodMaterial(flags);
     else if (kind === 'wheel') obj.material = getWheelMaterial(flags);
+  });
+}
+
+export function setAOVisible(scene, on) {
+  scene.traverse((obj) => {
+    if (obj.userData && obj.userData.isAO) obj.visible = on;
   });
 }
 
@@ -83,6 +90,10 @@ export function buildRickshaw(flags) {
     group.add(wheel);
   }
 
+  const shadow = makeContactShadow(1.5, flags.ao);
+  shadow.position.set(0, 0.006, 0.1);
+  group.add(shadow);
+
   return group;
 }
 
@@ -123,8 +134,14 @@ function buildSegment(rng, zStart, flags) {
       building.userData.matKind = 'wall';
       building.userData.colorIndex = colorIndex;
       const x = side * (ROAD_WIDTH / 2 + 1.9 + width / 2);
-      building.position.set(x, height / 2, z - depth / 2);
+      const buildingZ = z - depth / 2;
+      building.position.set(x, height / 2, buildingZ);
       segment.add(building);
+
+      const footprint = Math.min(2.5, Math.max(1, Math.max(width, depth) * 0.35));
+      const buildingShadow = makeContactShadow(footprint, flags.ao);
+      buildingShadow.position.set(x, 0.006, buildingZ);
+      segment.add(buildingShadow);
 
       if (rng() > 0.4) {
         const frontX = side * (ROAD_WIDTH / 2 + 1.9 + width + 0.5);
@@ -143,6 +160,10 @@ function buildSegment(rng, zStart, flags) {
         );
         stall.position.set(frontX, 0.55, frontZ);
         segment.add(stall);
+
+        const stallShadow = makeContactShadow(1, flags.ao);
+        stallShadow.position.set(frontX, 0.006, frontZ);
+        segment.add(stallShadow);
       }
 
       z -= width + 0.6 + rng() * 1.5;
