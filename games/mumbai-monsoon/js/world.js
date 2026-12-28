@@ -10,6 +10,7 @@ import {
 } from './materials.js';
 import { makeContactShadow } from './ao.js';
 import { createBeam } from './volumetric.js';
+import { buildCow, buildPedestrian } from './gameplay.js';
 
 // The rickshaw drives along -Z. The base look is flat colours (MeshBasicMaterial, no
 // lights, no shadows); road, wall, hood and tyre meshes are tagged with userData.matKind
@@ -275,9 +276,11 @@ export function buildRickshaw(flags) {
   return group;
 }
 
-function buildSegment(rng, zStart, flags) {
+function buildSegment(rng, zStart, flags, allowCow = true) {
   const segment = new THREE.Group();
   segment.position.z = zStart;
+  segment.userData.cows = [];
+  segment.userData.pedestrians = [];
 
   const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, SEGMENT_LENGTH), getRoadMaterial(flags));
   road.userData.matKind = 'road';
@@ -398,12 +401,42 @@ function buildSegment(rng, zStart, flags) {
         foliage.castShadow = true;
         segment.add(foliage);
       }
+
+      // Pedestrians stand right at the pavement edge, same line as the trees — close
+      // enough to the road that driving along the outer edge of your lane passes within
+      // splash range of them, rewarding/punishing the steering choice you already made
+      // rather than adding a second thing to dodge.
+      if (rng() > 0.72) {
+        const ped = buildPedestrian(rng);
+        ped.position.set(treeX, 0, tz + 0.6);
+        segment.add(ped);
+        segment.userData.pedestrians.push(ped);
+      }
+
       tz -= 3 + rng() * 2;
     }
   }
 
+  // A cow in about 1 in 5 segments, standing in a random spot across the road's own
+  // width (not the pavement) — the one obstacle in this game you cannot clear by
+  // honking or outrunning, same as the real thing.
+  if (allowCow && rng() > 0.8) {
+    const cow = buildCow(rng);
+    const cowX = (rng() * 2 - 1) * (ROAD_WIDTH / 2 - 1.2);
+    const cowZ = -4 - rng() * (SEGMENT_LENGTH - 8);
+    cow.position.set(cowX, 0, cowZ);
+    segment.add(cow);
+    segment.userData.cows.push(cow);
+  }
+
   return segment;
 }
+
+// A new run's first two segments (48 m, ~2.9 s at the base 60 km/h) never spawn a cow:
+// the player hasn't had a single frame to learn the controls yet at that point, and a
+// cow placed right at the start is a collision before there was ever time to react to
+// it, not a fair first obstacle. Segments recycled in later than this are unaffected.
+const SAFE_START_SEGMENTS = 2;
 
 export class Street {
   constructor(scene, getFlags) {
@@ -412,14 +445,16 @@ export class Street {
     this.rng = mulberry32(SEED);
     this.segments = [];
     this.nextZ = 0;
+    this.spawnCount = 0;
     for (let i = 0; i < SEGMENTS_AHEAD; i++) this._spawnNext();
   }
 
   _spawnNext() {
-    const seg = buildSegment(this.rng, this.nextZ, this.getFlags());
+    const seg = buildSegment(this.rng, this.nextZ, this.getFlags(), this.spawnCount >= SAFE_START_SEGMENTS);
     this.scene.add(seg);
     this.segments.push(seg);
     this.nextZ -= SEGMENT_LENGTH;
+    this.spawnCount++;
   }
 
   update(travelledZ) {
@@ -442,5 +477,17 @@ export class Street {
       });
       this._spawnNext();
     }
+  }
+
+  getCows() {
+    const out = [];
+    for (const seg of this.segments) out.push(...seg.userData.cows);
+    return out;
+  }
+
+  getPedestrians() {
+    const out = [];
+    for (const seg of this.segments) out.push(...seg.userData.pedestrians);
+    return out;
   }
 }

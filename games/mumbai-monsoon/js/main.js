@@ -7,12 +7,32 @@ import { renderWithBloom } from './bloom.js';
 import { createRain } from './rain.js';
 import { renderWithMotionBlur } from './motionblur.js';
 import { renderWithColorGrade } from './colorgrade.js';
+import { updatePedestrian, spawnSplash } from './gameplay.js';
 
 const SPEED_KMH = 60;
 const MOTION_BLUR_SPEED_KMH = 100;
 const BASE_FOV = 55;
 const MOTION_BLUR_FOV = 61; // +6 degrees, widened to sell the higher speed
 const STEP = 1 / 60;
+
+// Steering: the rickshaw's x is a lane position, lerped toward whatever the player last
+// set (drag anywhere on screen for an absolute position, or hold arrow keys/A-D to nudge
+// it), clamped so the body stays clear of the pavement edge (road half-width 3.5m, body
+// half-width 0.675m).
+const STEER_RANGE = 2.5;
+const STEER_LERP = 6; // per second, applied as 1 - exp(-STEER_LERP*dt) each tick
+const KEY_STEER_SPEED = 3.2; // m/s while a steering key is held
+
+// The "meter" is the score: a fare that only ever climbs, same joke as the real thing.
+const FARE_BASE = 25;
+const FARE_PER_KM = 15;
+
+// A pedestrian splashed from a puddle flinches and can't be re-triggered for a few
+// seconds (otherwise one would re-splash every tick for as long as you drove alongside
+// it). The cow has no such cooldown or radius tuning: it's a hard collision, not a gag.
+const PEDESTRIAN_Z_WINDOW = 1.0;
+const PEDESTRIAN_COOLDOWN = 3;
+const COW_RICKSHAW_RADIUS = 0.75;
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -207,23 +227,148 @@ resize();
 
 buildFeaturePanel(document.getElementById('hud'));
 
+const meterEl = document.getElementById('meter');
+const honkBtn = document.getElementById('honk-btn');
+const gameoverEl = document.getElementById('gameover');
+const gameoverTitleEl = document.getElementById('gameover-title');
+const gameoverFareEl = document.getElementById('gameover-fare');
+document.getElementById('restart-btn').addEventListener('click', () => location.reload());
+
 let travelled = 0;
 let acc = 0;
 let lastTime = performance.now();
 let simTime = 0; // elapsed sim seconds, advanced only in fixed STEP ticks: every particle
 // system is a pure function of this value, so the same simTime always renders identically
 
+let steerTarget = 0;
+let keyLeft = false;
+let keyRight = false;
+let gameOver = false;
+
+function currentFare() {
+  return FARE_BASE + FARE_PER_KM * (Math.abs(travelled) / 1000);
+}
+
+function endRun(reason) {
+  if (gameOver) return;
+  gameOver = true;
+  gameoverTitleEl.textContent = reason === 'cow' ? '🐄 Gaay se takra gaye!' : 'Game over';
+  gameoverFareEl.textContent = `Meter ruk gaya: ₹${Math.floor(currentFare())}`;
+  gameoverEl.classList.add('show');
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyLeft = true;
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyRight = true;
+  if (e.key === ' ' || e.key === 'h' || e.key === 'H') honk();
+});
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyLeft = false;
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyRight = false;
+});
+
+let dragging = false;
+function setSteerFromClientX(clientX) {
+  const rect = canvas.getBoundingClientRect();
+  const frac = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  steerTarget = (frac * 2 - 1) * STEER_RANGE;
+}
+canvas.addEventListener('pointerdown', (e) => {
+  dragging = true;
+  setSteerFromClientX(e.clientX);
+});
+window.addEventListener('pointermove', (e) => {
+  if (dragging) setSteerFromClientX(e.clientX);
+});
+window.addEventListener('pointerup', () => { dragging = false; });
+
+let audioCtx = null;
+function honk() {
+  if (gameOver) return;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const now = audioCtx.currentTime;
+  for (const [freq, start, dur] of [
+    [360, 0, 0.18],
+    [300, 0.2, 0.22],
+  ]) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, now + start);
+    gain.gain.exponentialRampToValueAtTime(0.18, now + start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now + start);
+    osc.stop(now + start + dur + 0.02);
+  }
+  // Honking is a courtesy warning, not a weapon: it scatters pedestrians standing near
+  // the road (same flinch animation a puddle splash uses), but it never does anything
+  // to the cow — same as the real thing.
+  const radius = 6;
+  for (const ped of street.getPedestrians()) {
+    const pos = ped.getWorldPosition(tmpVec);
+    if (Math.abs(pos.z - rickshaw.position.z) < radius) {
+      ped.userData.flinch = 1;
+      ped.userData.cooldown = PEDESTRIAN_COOLDOWN;
+    }
+  }
+}
+honkBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); honk(); });
+
+const tmpVec = new THREE.Vector3();
+
+function updateSteering() {
+  if (keyLeft) steerTarget -= KEY_STEER_SPEED * STEP;
+  if (keyRight) steerTarget += KEY_STEER_SPEED * STEP;
+  steerTarget = Math.max(-STEER_RANGE, Math.min(STEER_RANGE, steerTarget));
+  const lerpT = 1 - Math.exp(-STEER_LERP * STEP);
+  rickshaw.position.x += (steerTarget - rickshaw.position.x) * lerpT;
+}
+
+function checkCowCollisions() {
+  for (const cow of street.getCows()) {
+    const pos = cow.getWorldPosition(tmpVec);
+    const dx = pos.x - rickshaw.position.x;
+    const dz = pos.z - rickshaw.position.z;
+    if (Math.hypot(dx, dz) < cow.userData.hitRadius + COW_RICKSHAW_RADIUS) {
+      endRun('cow');
+      return;
+    }
+  }
+}
+
+function checkPedestrianSplashes() {
+  for (const ped of street.getPedestrians()) {
+    updatePedestrian(ped, STEP);
+    if (ped.userData.cooldown > 0) continue;
+    const pos = ped.getWorldPosition(tmpVec);
+    const dz = pos.z - rickshaw.position.z;
+    const dx = pos.x - rickshaw.position.x;
+    if (Math.abs(dz) < PEDESTRIAN_Z_WINDOW && Math.abs(dx) < ped.userData.splashRadius) {
+      spawnSplash(scene, pos);
+      ped.userData.flinch = 1;
+      ped.userData.cooldown = PEDESTRIAN_COOLDOWN;
+    }
+  }
+}
+
 function tick() {
+  if (gameOver) return;
   const speedKmh = currentFlags().motionBlur ? MOTION_BLUR_SPEED_KMH : SPEED_KMH;
   travelled -= (speedKmh / 3.6) * STEP;
   simTime += STEP;
+  updateSteering();
   rickshaw.position.z = travelled;
   street.update(travelled);
   updateSunPosition();
   if (currentFlags().particles) rain.update(simTime, rickshaw.position);
+  checkCowCollisions();
+  checkPedestrianSplashes();
+  meterEl.textContent = `₹${Math.floor(currentFare())}`;
 
-  camera.position.set(0, rickshaw.position.y + 2.5, rickshaw.position.z + 5.5);
-  camera.lookAt(0, rickshaw.position.y + 0.9, rickshaw.position.z - 8);
+  camera.position.set(rickshaw.position.x, rickshaw.position.y + 2.5, rickshaw.position.z + 5.5);
+  camera.lookAt(rickshaw.position.x, rickshaw.position.y + 0.9, rickshaw.position.z - 8);
 }
 
 function frame(now) {
