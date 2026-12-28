@@ -95,6 +95,92 @@ export function updatePedestrian(ped, dt) {
   ped.rotation.z = Math.sin(f * Math.PI * 3) * 0.25 * f;
 }
 
+const CONVOY_HALF_WIDTH = 1.3;
+
+function buildEscortCar(rng, beaconColors) {
+  const car = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5, 0.9, 3.2),
+    new THREE.MeshBasicMaterial({ color: 0x1a1a1e }),
+  );
+  body.position.y = 0.55;
+  car.add(body);
+
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(1.3, 0.5, 1.6),
+    new THREE.MeshBasicMaterial({ color: 0x24242a }),
+  );
+  cabin.position.set(0, 1.15, -0.1);
+  car.add(cabin);
+
+  const beacon = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 8, 6),
+    new THREE.MeshBasicMaterial({ color: beaconColors[0] }),
+  );
+  beacon.position.set(0, 1.46, -0.1);
+  beacon.userData.beaconColors = beaconColors;
+  car.add(beacon);
+  car.userData.beacon = beacon;
+
+  return car;
+}
+
+// A VIP motorcade: a motorcycle pilot a few metres ahead of two black escort cars, each
+// with a pulsing red/blue beacon (a colour-swapped MeshBasicMaterial, not a real light —
+// this project already keeps active PointLights sparse on purpose, and a blinking dome
+// doesn't need to actually illuminate anything to read as a police/security beacon).
+// Oncoming, not parked: main.js moves the whole group toward the rickshaw itself, so this
+// only has to build the formation, not drive it.
+export function buildConvoy(rng) {
+  const convoy = new THREE.Group();
+  convoy.userData.isConvoy = true;
+  convoy.userData.halfWidth = CONVOY_HALF_WIDTH;
+  convoy.userData.beacons = [];
+
+  const pilot = new THREE.Group();
+  const pilotBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.4, 0.55, 1.6),
+    new THREE.MeshBasicMaterial({ color: 0x151515 }),
+  );
+  pilotBody.position.y = 0.45;
+  pilot.add(pilotBody);
+  const pilotLight = new THREE.Mesh(
+    new THREE.SphereGeometry(0.08, 6, 5),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c2 }),
+  );
+  pilotLight.position.set(0, 0.5, 0.85);
+  pilot.add(pilotLight);
+  pilot.position.z = 3.4;
+  convoy.add(pilot);
+
+  for (let i = 0; i < 2; i++) {
+    const beaconColors = i % 2 === 0 ? [0xff2b2b, 0x2b6bff] : [0x2b6bff, 0xff2b2b];
+    const car = buildEscortCar(rng, beaconColors);
+    car.position.set(0, 0, -i * 3.6);
+    convoy.add(car);
+    convoy.userData.beacons.push(car.userData.beacon);
+  }
+
+  return convoy;
+}
+
+// Called every tick while a convoy is live: swaps each beacon between its two colours a
+// few times a second so the pair of escort cars reads as alternating red/blue, not a
+// single static dome light.
+export function updateConvoy(convoy, simTime) {
+  const on = Math.floor(simTime * 4) % 2 === 0;
+  for (const beacon of convoy.userData.beacons) {
+    beacon.material.color.setHex(on ? beacon.userData.beaconColors[0] : beacon.userData.beaconColors[1]);
+  }
+}
+
+export function disposeConvoy(convoy) {
+  convoy.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) obj.material.dispose();
+  });
+}
+
 // A quick expanding-and-fading ring plus a handful of droplets, independent of simTime
 // (same as features.js's waveReveal): this is a one-off cosmetic reaction to a gameplay
 // event, not part of the deterministic rain system, so riding the wall clock is fine.

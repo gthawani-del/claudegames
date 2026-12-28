@@ -7,7 +7,8 @@ import { renderWithBloom } from './bloom.js';
 import { createRain } from './rain.js';
 import { renderWithMotionBlur } from './motionblur.js';
 import { renderWithColorGrade } from './colorgrade.js';
-import { updatePedestrian, spawnSplash } from './gameplay.js';
+import { updatePedestrian, spawnSplash, buildConvoy, updateConvoy, disposeConvoy } from './gameplay.js';
+import { mulberry32 } from './prng.js';
 
 const SPEED_KMH = 60;
 const MOTION_BLUR_SPEED_KMH = 100;
@@ -37,6 +38,18 @@ const FARE_PER_KM = 15;
 const PEDESTRIAN_Z_WINDOW = 1.0;
 const PEDESTRIAN_COOLDOWN = 3;
 const COW_RICKSHAW_RADIUS = 0.75;
+
+// A VIP convoy is a scripted, non-procedural event (unlike cows/pedestrians, which are
+// baked into segments as they're built): it drives itself, oncoming, through whatever
+// segments already exist. It's rarer than a cow and telegraphed well in advance by a
+// siren, so being flattened by it is a harsher, more memorable death than a quiet cow,
+// not merely a second coat of paint on the same mechanic.
+const convoyRng = mulberry32(774411);
+const CONVOY_SPAWN_AHEAD = 90; // metres ahead of the rickshaw when it appears
+const CONVOY_SPEED = 13; // m/s, closing on top of the rickshaw's own forward speed
+const CONVOY_PASS_MARGIN = 5; // metres behind the rickshaw before it's considered clear
+let nextConvoyDistance = 260 + convoyRng() * 220;
+let convoy = null;
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -256,14 +269,30 @@ function currentFare() {
 function endRun(reason) {
   if (gameOver) return;
   gameOver = true;
-  gameoverTitleEl.textContent = reason === 'cow' ? '🐄 Gaay se takra gaye!' : 'Game over';
+  stopSiren();
+  const titles = {
+    cow: '🐄 Gaay se takra gaye!',
+    convoy: '🚨 VIP convoy ne udaa diya!',
+  };
+  gameoverTitleEl.textContent = titles[reason] || 'Game over';
   gameoverFareEl.textContent = `Meter ruk gaya: ₹${Math.floor(currentFare())}`;
   gameoverEl.classList.add('show');
 }
 
+// Web Audio playback a timer triggers on its own (the siren) rather than a direct click
+// or keypress can be blocked by the browser's autoplay policy even after the context
+// exists, unlike honk() which is always called from a real user gesture. Creating the
+// context as soon as the player first touches a control (here, or in honk()) means it's
+// already unlocked by the time a convoy's own timer tries to use it.
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyLeft = true;
-  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyRight = true;
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { keyLeft = true; ensureAudio(); }
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keyRight = true; ensureAudio(); }
   if (e.key === ' ' || e.key === 'h' || e.key === 'H') honk();
 });
 window.addEventListener('keyup', (e) => {
@@ -286,7 +315,6 @@ window.addEventListener('pointermove', (e) => {
 });
 window.addEventListener('pointerup', () => { dragging = false; });
 
-let audioCtx = null;
 function honk() {
   if (gameOver) return;
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -319,6 +347,34 @@ function honk() {
   }
 }
 honkBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); honk(); });
+
+// A continuous wailing two-tone siren (one oscillator whose frequency is itself
+// modulated by a second, slow oscillator — an LFO — rather than a honk's one-shot
+// schedule), so it keeps sounding for as long as the convoy is on screen with no
+// per-tick scheduling of its own.
+let sirenOsc = null;
+let sirenLfo = null;
+function playSiren() {
+  if (!audioCtx) return; // not yet unlocked by a user gesture; the convoy just stays silent
+  sirenOsc = audioCtx.createOscillator();
+  sirenOsc.type = 'sine';
+  sirenOsc.frequency.value = 640;
+  sirenLfo = audioCtx.createOscillator();
+  sirenLfo.type = 'sine';
+  sirenLfo.frequency.value = 1.1; // wail rate
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = 190; // frequency swing
+  sirenLfo.connect(lfoGain).connect(sirenOsc.frequency);
+  const gain = audioCtx.createGain();
+  gain.gain.value = 0.07;
+  sirenOsc.connect(gain).connect(audioCtx.destination);
+  sirenOsc.start();
+  sirenLfo.start();
+}
+function stopSiren() {
+  if (sirenOsc) { sirenOsc.stop(); sirenOsc = null; }
+  if (sirenLfo) { sirenLfo.stop(); sirenLfo = null; }
+}
 
 const tmpVec = new THREE.Vector3();
 
@@ -357,6 +413,33 @@ function checkPedestrianSplashes() {
   }
 }
 
+function updateConvoyState() {
+  if (!convoy && Math.abs(travelled) > nextConvoyDistance) {
+    const group = buildConvoy(convoyRng);
+    group.position.z = rickshaw.position.z - CONVOY_SPAWN_AHEAD;
+    scene.add(group);
+    convoy = group;
+    playSiren();
+  }
+  if (!convoy) return;
+  // Oncoming: the group drives toward the rickshaw on its own, on top of however fast
+  // the rickshaw itself is closing the gap by moving forward.
+  convoy.position.z += CONVOY_SPEED * STEP;
+  updateConvoy(convoy, simTime);
+  const dz = convoy.position.z - rickshaw.position.z;
+  if (Math.abs(dz) < 2.2 && Math.abs(rickshaw.position.x) < convoy.userData.halfWidth + COW_RICKSHAW_RADIUS) {
+    endRun('convoy');
+    return;
+  }
+  if (dz > CONVOY_PASS_MARGIN) {
+    scene.remove(convoy);
+    disposeConvoy(convoy);
+    stopSiren();
+    convoy = null;
+    nextConvoyDistance = Math.abs(travelled) + 260 + convoyRng() * 220;
+  }
+}
+
 function tick() {
   if (gameOver) return;
   const speedKmh = currentFlags().motionBlur ? MOTION_BLUR_SPEED_KMH : SPEED_KMH;
@@ -369,6 +452,7 @@ function tick() {
   if (currentFlags().particles) rain.update(simTime, rickshaw.position);
   checkCowCollisions();
   checkPedestrianSplashes();
+  updateConvoyState();
   meterEl.textContent = `₹${Math.floor(currentFare())}`;
 
   camera.position.set(rickshaw.position.x, rickshaw.position.y + 2.5, rickshaw.position.z + 5.5);
