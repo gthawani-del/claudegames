@@ -10,7 +10,10 @@ const STEP = 1 / 60;
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = false;
+// Always on: cheap when no light has castShadow set, which is the case until the
+// soft-shadows toggle (prompt 6) turns it on for whichever sun is currently active.
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x202024);
@@ -25,32 +28,65 @@ const street = new Street(scene, currentFlags);
 // Normal maps and roughness maps only matter once something is lighting the scene. Below
 // the HDRI sky (prompt 5) this is just a flat placeholder ambient+sun; once the sky is on,
 // it replaces the placeholder as the scene's actual light source (image-based lighting).
+const sunTarget = new THREE.Object3D();
+scene.add(sunTarget);
+
+function configureSunShadow(light) {
+  light.target = sunTarget;
+  light.shadow.mapSize.set(1024, 1024);
+  light.shadow.camera.near = 1;
+  light.shadow.camera.far = 70;
+  light.shadow.camera.left = -22;
+  light.shadow.camera.right = 22;
+  light.shadow.camera.top = 22;
+  light.shadow.camera.bottom = -22;
+  light.shadow.camera.updateProjectionMatrix();
+  // A single uniform PCF-soft blur, not true contact-hardening (sharp near the object,
+  // blurrier far from it needs variable-penumbra shadows, which three.js has no built-in
+  // support for): see the note in CLAUDE.md.
+  light.shadow.radius = 3.5;
+  light.shadow.bias = -0.0015;
+}
+
 const placeholderAmbient = new THREE.AmbientLight(0xffffff, 0.55);
 const placeholderSun = new THREE.DirectionalLight(0xfff2d9, 0.9);
-placeholderSun.position.set(-6, 10, 6);
+configureSunShadow(placeholderSun);
 const skySun = new THREE.DirectionalLight(0xffdcb0, 1.1);
-skySun.position.copy(SUN_DIRECTION).multiplyScalar(50);
+configureSunShadow(skySun);
 
 let lightRig = 'none'; // 'none' | 'placeholder' | 'sky'
 function updateLighting(flags) {
-  const wantRig = flags.hdriSky ? 'sky' : flags.normalMap || flags.roughnessMap ? 'placeholder' : 'none';
-  if (wantRig === lightRig) return;
+  const wantRig = flags.hdriSky
+    ? 'sky'
+    : flags.normalMap || flags.roughnessMap || flags.softShadows
+      ? 'placeholder'
+      : 'none';
+  if (wantRig !== lightRig) {
+    if (lightRig === 'placeholder') scene.remove(placeholderAmbient, placeholderSun);
+    else if (lightRig === 'sky') {
+      scene.remove(skySun);
+      scene.environment = null;
+      scene.background = new THREE.Color(0x202024);
+    }
 
-  if (lightRig === 'placeholder') scene.remove(placeholderAmbient, placeholderSun);
-  else if (lightRig === 'sky') {
-    scene.remove(skySun);
-    scene.environment = null;
-    scene.background = new THREE.Color(0x202024);
+    if (wantRig === 'placeholder') scene.add(placeholderAmbient, placeholderSun);
+    else if (wantRig === 'sky') {
+      const sky = getSkyEnvironment(renderer);
+      scene.environment = sky.envMap;
+      scene.background = sky.background;
+      scene.add(skySun);
+    }
+    lightRig = wantRig;
   }
+  placeholderSun.castShadow = flags.softShadows;
+  skySun.castShadow = flags.softShadows;
+}
 
-  if (wantRig === 'placeholder') scene.add(placeholderAmbient, placeholderSun);
-  else if (wantRig === 'sky') {
-    const sky = getSkyEnvironment(renderer);
-    scene.environment = sky.envMap;
-    scene.background = sky.background;
-    scene.add(skySun);
-  }
-  lightRig = wantRig;
+function updateSunPosition() {
+  sunTarget.position.set(0, rickshaw.position.y, rickshaw.position.z);
+  const offset = SUN_DIRECTION.clone().multiplyScalar(30);
+  placeholderSun.position.copy(sunTarget.position).add(offset);
+  skySun.position.copy(sunTarget.position).add(offset);
 }
 
 function triggerWaveReveal() {
@@ -89,6 +125,7 @@ featureById('noise').apply = applyVisualFeature;
 featureById('normalMap').apply = applyVisualFeature;
 featureById('roughnessMap').apply = applyVisualFeature;
 featureById('hdriSky').apply = applyVisualFeature;
+featureById('softShadows').apply = applyVisualFeature;
 
 featureById('ao').apply = (on) => {
   setAOVisible(scene, on);
@@ -123,6 +160,7 @@ function tick() {
   travelled -= SPEED_MPS * STEP;
   rickshaw.position.z = travelled;
   street.update(travelled);
+  updateSunPosition();
 
   camera.position.set(0, rickshaw.position.y + 2.5, rickshaw.position.z + 5.5);
   camera.lookAt(0, rickshaw.position.y + 0.9, rickshaw.position.z - 8);

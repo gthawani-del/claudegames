@@ -51,11 +51,13 @@ export function buildRickshaw(flags) {
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.05, 2.5), getBodyMaterial(flags));
   body.userData.matKind = 'body';
   body.position.y = 0.85;
+  body.castShadow = true;
   group.add(body);
 
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.08, 2.0), getHoodMaterial(flags));
   roof.userData.matKind = 'hood';
   roof.position.set(0, 1.5, -0.1);
+  roof.castShadow = true;
   group.add(roof);
 
   const roofPillars = [
@@ -70,6 +72,7 @@ export function buildRickshaw(flags) {
       new THREE.MeshBasicMaterial({ color: PALETTE.rickshawTrim }),
     );
     pillar.position.set(x, y, z);
+    pillar.castShadow = true;
     group.add(pillar);
   }
 
@@ -78,6 +81,7 @@ export function buildRickshaw(flags) {
     new THREE.MeshBasicMaterial({ color: PALETTE.rickshawTrim }),
   );
   front.position.set(0, 0.55, 1.3);
+  front.castShadow = true;
   group.add(front);
 
   const wheelGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.22, 14);
@@ -92,6 +96,7 @@ export function buildRickshaw(flags) {
     wheel.userData.matKind = 'wheel';
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(x, y, z);
+    wheel.castShadow = true;
     group.add(wheel);
   }
 
@@ -110,6 +115,7 @@ function buildSegment(rng, zStart, flags) {
   road.userData.matKind = 'road';
   road.rotation.x = -Math.PI / 2;
   road.position.z = -SEGMENT_LENGTH / 2;
+  road.receiveShadow = true;
   segment.add(road);
 
   const lineGeo = new THREE.PlaneGeometry(0.12, 1.4);
@@ -127,6 +133,7 @@ function buildSegment(rng, zStart, flags) {
       new THREE.MeshBasicMaterial({ color: PALETTE.pavement }),
     );
     pavement.position.set(side * (ROAD_WIDTH / 2 + 0.9), 0.07, -SEGMENT_LENGTH / 2);
+    pavement.receiveShadow = true;
     segment.add(pavement);
 
     let z = -1;
@@ -141,6 +148,8 @@ function buildSegment(rng, zStart, flags) {
       const x = side * (ROAD_WIDTH / 2 + 1.9 + width / 2);
       const buildingZ = z - depth / 2;
       building.position.set(x, height / 2, buildingZ);
+      building.castShadow = true;
+      building.receiveShadow = true;
       segment.add(building);
 
       const footprint = Math.min(2.5, Math.max(1, Math.max(width, depth) * 0.35));
@@ -157,6 +166,7 @@ function buildSegment(rng, zStart, flags) {
           new THREE.MeshBasicMaterial({ color: PALETTE.awning[Math.floor(rng() * PALETTE.awning.length)] }),
         );
         awning.position.set(frontX, 2.3, frontZ);
+        awning.castShadow = true;
         segment.add(awning);
 
         const stall = new THREE.Mesh(
@@ -164,6 +174,8 @@ function buildSegment(rng, zStart, flags) {
           new THREE.MeshBasicMaterial({ color: PALETTE.stall }),
         );
         stall.position.set(frontX, 0.55, frontZ);
+        stall.castShadow = true;
+        stall.receiveShadow = true;
         segment.add(stall);
 
         const stallShadow = makeContactShadow(1, flags.ao);
@@ -172,6 +184,32 @@ function buildSegment(rng, zStart, flags) {
       }
 
       z -= width + 0.6 + rng() * 1.5;
+    }
+
+    // Trees along the pavement edge, close enough to the road that their low-sun shade
+    // sweeps across it.
+    const treeX = side * (ROAD_WIDTH / 2 + 0.5);
+    let tz = -2;
+    while (tz > -SEGMENT_LENGTH + 1) {
+      if (rng() > 0.55) {
+        const trunkHeight = 1.6 + rng() * 0.6;
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.1, trunkHeight, 6),
+          new THREE.MeshBasicMaterial({ color: 0x6b4a2d }),
+        );
+        trunk.position.set(treeX, trunkHeight / 2, tz);
+        trunk.castShadow = true;
+        segment.add(trunk);
+
+        const foliage = new THREE.Mesh(
+          new THREE.SphereGeometry(0.9 + rng() * 0.4, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0x3f7a42 }),
+        );
+        foliage.position.set(treeX, trunkHeight + 0.6, tz);
+        foliage.castShadow = true;
+        segment.add(foliage);
+      }
+      tz -= 3 + rng() * 2;
     }
   }
 

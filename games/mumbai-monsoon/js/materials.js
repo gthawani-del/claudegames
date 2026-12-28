@@ -6,9 +6,10 @@ import { buildRoadTextures, buildWallTextures, buildHoodTextures } from './noise
 //   normalMap     -> normal map (road, walls, canvas hood)
 //   roughnessMap  -> puddle/wet-asphalt roughness map (road) + a flat 0.9 on tyres
 //   hdriSky       -> the scene has a real light source at all (IBL from the sky)
+//   softShadows   -> the sun casts shadows (needs a lit material to show them)
 // A material is only rebuilt from MeshBasicMaterial to MeshStandardMaterial (lit) once
 // something can actually light it: a lighting-dependent channel (normalMap,
-// roughnessMap) or the sky itself. Flat colours stay flat until then.
+// roughnessMap, softShadows) or the sky itself. Flat colours stay flat until then.
 
 export const WALL_COLORS = [0xb8763f, 0xaa4a3d, 0x7d8a6b, 0xc9a24b, 0x5f6e80, 0xb5563e];
 const FLAT_ROAD = 0x2b2b2e;
@@ -18,12 +19,12 @@ const FLAT_WHEEL = 0x171717;
 const SEED = 20261228;
 
 function isLit(flags) {
-  return flags.normalMap || flags.roughnessMap || flags.hdriSky;
+  return flags.normalMap || flags.roughnessMap || flags.hdriSky || flags.softShadows;
 }
 
 const cache = {};
 function flagsKey(flags) {
-  return `${flags.noise ? 1 : 0}${flags.normalMap ? 1 : 0}${flags.roughnessMap ? 1 : 0}${flags.hdriSky ? 1 : 0}`;
+  return `${flags.noise ? 1 : 0}${flags.normalMap ? 1 : 0}${flags.roughnessMap ? 1 : 0}${flags.hdriSky ? 1 : 0}${flags.softShadows ? 1 : 0}`;
 }
 function cacheKey(kind, flags, extra = '') {
   return `${kind}:${flagsKey(flags)}:${extra}`;
