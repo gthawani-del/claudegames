@@ -56,17 +56,94 @@ def on_bone(o, rig, bone, world):
 def hide_hands(human):
     """cmu_mb has no finger bones beyond one index-finger stand-in, so a fist-shaped rigid glove can
     never match the body's own (splayed-fingers) hand pose. Hide the hand skin instead, per A5's rule
-    to hide skin under clothes rather than try to pose it to match."""
-    for side in ("Left", "Right"):
+    to hide skin under clothes rather than try to pose it to match.
+
+    The body's hand is weighted across several groups, not just "LeftHand"/"RightHand" -- the thumb
+    and fingers have their own groups (LThumb, LeftFingerBase, LeftHandFinger1, and the mirrored
+    R-groups). Masking only the Hand group left those un-masked, poking out past the glove's edge.
+    Combine them into one group per side first, so a single Mask modifier hides the whole hand."""
+    for side, thumb in (("Left", "LThumb"), ("Right", "RThumb")):
+        names = [side + "Hand", thumb, side + "FingerBase", side + "HandFinger1"]
+        idxs = [human.vertex_groups[n].index for n in names if n in human.vertex_groups]
+        combined = human.vertex_groups.new(name=side + "HandAll")
+        for v in human.data.vertices:
+            w = sum(ge.weight for ge in v.groups if ge.group in idxs)
+            if w > 0:
+                combined.add([v.index], min(w, 1.0), "REPLACE")
+
         m = human.modifiers.new("Hide%sHand" % side, "MASK")
-        m.vertex_group = side + "Hand"
+        m.vertex_group = combined.name
         m.invert_vertex_group = True
-        m.threshold = 0.4
+        m.threshold = 0.25
+
+
+def _largest_component(faces):
+    """Faces as vertex-index tuples. Keep only the largest connected group (shared vertex = adjacent)
+    -- drops stray disconnected fragments (a lone face or two left over from the weight cut)."""
+    from collections import defaultdict
+    vert_faces = defaultdict(list)
+    for fi, f in enumerate(faces):
+        for v in f:
+            vert_faces[v].append(fi)
+    seen = [False] * len(faces)
+    best = []
+    for start in range(len(faces)):
+        if seen[start]:
+            continue
+        stack, comp = [start], []
+        seen[start] = True
+        while stack:
+            fi = stack.pop()
+            comp.append(fi)
+            for v in faces[fi]:
+                for nb in vert_faces[v]:
+                    if not seen[nb]:
+                        seen[nb] = True
+                        stack.append(nb)
+        if len(comp) > len(best):
+            best = comp
+    return [faces[i] for i in best]
+
+
+def _smooth_boundary(V, F, iterations=4, factor=.5):
+    """A majority-vote cut still leaves a stair-step boundary following the mesh's own triangulation.
+    Smooth it: average each boundary vertex with its boundary-loop neighbours a few times, leaving
+    interior vertices (the real clothing surface) untouched."""
+    from collections import defaultdict
+    edge_faces = defaultdict(int)
+    edge_nbrs = defaultdict(set)
+    for f in F:
+        n = len(f)
+        for i in range(n):
+            a, b = f[i], f[(i + 1) % n]
+            key = (a, b) if a < b else (b, a)
+            edge_faces[key] += 1
+    boundary_nbrs = defaultdict(set)
+    for (a, b), count in edge_faces.items():
+        if count == 1:
+            boundary_nbrs[a].add(b)
+            boundary_nbrs[b].add(a)
+    boundary = [v for v in boundary_nbrs if len(boundary_nbrs[v]) == 2]
+    V = [list(p) for p in V]
+    for _ in range(iterations):
+        new = {}
+        for v in boundary:
+            nbrs = list(boundary_nbrs[v])
+            avg = [(V[nbrs[0]][k] + V[nbrs[1]][k]) / 2 for k in range(3)]
+            new[v] = [V[v][k] * (1 - factor) + avg[k] * factor for k in range(3)]
+        for v, p in new.items():
+            V[v] = p
+    return [tuple(p) for p in V]
 
 
 def build_tight_piece(human, rig, bone_names, offset, name, color, rough=.8, threshold=.15):
     """A5's 'tight clothes' recipe: copy that area of the body (by bone weight), push it out a few mm,
-    add thickness, and share the body's own vertex weights so it deforms the same way during movement."""
+    add thickness, and share the body's own vertex weights so it deforms the same way during movement.
+
+    A face is kept if most (not all) of its corners pass the weight threshold: requiring every
+    corner left pinhole gaps wherever one vertex dipped just under it, and a jagged, torn-looking
+    hem at the boundary generally. Majority-vote fills the pinholes; a follow-up pass smooths the
+    hem itself, and a connected-components filter drops any stray leftover fragment."""
     me = human.data
     gidx = {g.name: g.index for g in human.vertex_groups if g.name in bone_names}
     weight = [0.0] * len(me.vertices)
@@ -74,7 +151,13 @@ def build_tight_piece(human, rig, bone_names, offset, name, color, rough=.8, thr
         w = sum(ge.weight for ge in v.groups if ge.group in gidx.values())
         weight[v.index] = w
     keep = {i for i, w in enumerate(weight) if w > threshold}
-    faces = [f.vertices[:] for f in me.polygons if all(i in keep for i in f.vertices)]
+    faces = []
+    for f in me.polygons:
+        idx = f.vertices[:]
+        passing = sum(1 for i in idx if i in keep)
+        if passing >= (len(idx) + 1) // 2:
+            faces.append(idx)
+    faces = _largest_component(faces)
     used = sorted({i for f in faces for i in f})
     remap = {old: new for new, old in enumerate(used)}
     V = []
@@ -83,6 +166,7 @@ def build_tight_piece(human, rig, bone_names, offset, name, color, rough=.8, thr
         n = me.vertices[i].normal
         V.append((p[0] + n[0] * offset, p[1] + n[1] * offset, p[2] + n[2] * offset))
     F = [[remap[i] for i in f] for f in faces]
+    V = _smooth_boundary(V, F)
 
     newmesh = bpy.data.meshes.new(name)
     newmesh.from_pydata(V, [], F)
