@@ -110,13 +110,19 @@ def _drop_tiny_fragments(faces, min_fraction=.05, min_count=4):
     return [faces[i] for i in kept]
 
 
-def _smooth_boundary(V, F, iterations=4, factor=.5):
+def _smooth_boundary(V, F, normals, iterations=4, factor=.5):
     """A majority-vote cut still leaves a stair-step boundary following the mesh's own triangulation.
     Smooth it: average each boundary vertex with its boundary-loop neighbours a few times, leaving
-    interior vertices (the real clothing surface) untouched."""
+    interior vertices (the real clothing surface) untouched.
+
+    Plain 3D averaging shrinks a curved boundary (it pulls each point toward the chord between its
+    neighbours, not the arc) -- on a concave hem that pulled vertices in far enough to sink back
+    below the body's own surface, letting skin show through what should have been cloth. Only smooth
+    the tangential part of that averaging (perpendicular to the vertex's own push-out normal) and
+    keep its distance along the normal fixed, so the hem's outline rounds off without losing
+    clearance from the body."""
     from collections import defaultdict
     edge_faces = defaultdict(int)
-    edge_nbrs = defaultdict(set)
     for f in F:
         n = len(f)
         for i in range(n):
@@ -135,7 +141,11 @@ def _smooth_boundary(V, F, iterations=4, factor=.5):
         for v in boundary:
             nbrs = list(boundary_nbrs[v])
             avg = [(V[nbrs[0]][k] + V[nbrs[1]][k]) / 2 for k in range(3)]
-            new[v] = [V[v][k] * (1 - factor) + avg[k] * factor for k in range(3)]
+            delta = [avg[k] - V[v][k] for k in range(3)]
+            n = normals[v]
+            along_normal = sum(delta[k] * n[k] for k in range(3))
+            tangent = [delta[k] - along_normal * n[k] for k in range(3)]
+            new[v] = [V[v][k] + tangent[k] * factor for k in range(3)]
         for v, p in new.items():
             V[v] = p
     return [tuple(p) for p in V]
@@ -166,12 +176,14 @@ def build_tight_piece(human, rig, bone_names, offset, name, color, rough=.8, thr
     used = sorted({i for f in faces for i in f})
     remap = {old: new for new, old in enumerate(used)}
     V = []
+    normals = []
     for i in used:
         p = me.vertices[i].co
         n = me.vertices[i].normal
         V.append((p[0] + n[0] * offset, p[1] + n[1] * offset, p[2] + n[2] * offset))
+        normals.append(tuple(n))
     F = [[remap[i] for i in f] for f in faces]
-    V = _smooth_boundary(V, F)
+    V = _smooth_boundary(V, F, normals)
 
     newmesh = bpy.data.meshes.new(name)
     newmesh.from_pydata(V, [], F)
@@ -181,16 +193,26 @@ def build_tight_piece(human, rig, bone_names, offset, name, color, rough=.8, thr
     o = bpy.data.objects.new(name, newmesh)
     bpy.context.collection.objects.link(o)
 
-    # carry over the same bone weights, remapped, so it deforms with the body
-    for bname in bone_names:
-        if bname not in human.vertex_groups:
-            continue
-        src_idx = human.vertex_groups[bname].index
+    # Carry over bone weights so this piece deforms with the body -- but copy every bone the body
+    # itself uses at each vertex, not just bone_names (that list only decides which faces this
+    # piece covers). Where the body blends a vertex across a bone outside that list too (the
+    # torso's own weight fades into Neck above the collar, or into Hips below the waist), copying
+    # only the in-list share made this piece follow a different blended transform than the body's
+    # real skin there -- close near the middle of a region, but drifting apart worse near its
+    # edges, since that's exactly where the excluded bone's share is largest. In the bent guard
+    # pose that drift opened a visible gap between the body and this piece, right at those edges
+    # (the collar and the waist hem). Match the body's own weights exactly instead.
+    bone_set = set(b.name for b in rig.data.bones)
+    raw = {}
+    for pos, i in enumerate(used):
+        for ge in me.vertices[i].groups:
+            bname = human.vertex_groups[ge.group].name
+            if bname in bone_set and ge.weight > 0:
+                raw.setdefault(bname, {})[pos] = ge.weight
+    for bname, weights in raw.items():
         vg = o.vertex_groups.new(name=bname)
-        for i in used:
-            w = next((ge.weight for ge in me.vertices[i].groups if ge.group == src_idx), 0.0)
-            if w > 0:
-                vg.add([remap[i]], w, "REPLACE")
+        for pos, w in weights.items():
+            vg.add([pos], w, "REPLACE")
 
     arm = o.modifiers.new("Armature", "ARMATURE")
     arm.object = rig
