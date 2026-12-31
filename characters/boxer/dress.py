@@ -245,15 +245,19 @@ def dress(rig, parts_dir, human=None, face_covering=True):
         added.append(cuff)
 
     if human is not None:
-        # colours and roughness lifted from design/boxer.cpp's mat(): VS (vest), SO (shorts), BT (boots)
+        # colours and roughness lifted from design/boxer.cpp's mat(): VS (vest), SO (shorts), BT (boots).
+        # Offsets bumped up from a first pass that clipped: the push-out is computed once from the
+        # rest-pose normal, but a bent/twisted pose changes the body's surface curvature underneath,
+        # so a small rest-pose margin isn't always enough clearance once the body is posed -- the
+        # skin showed through the back of the vest in a forward-leaning guard stance.
         vest = build_tight_piece(human, rig, ["LowerBack", "Spine", "Spine1", "LeftShoulder", "RightShoulder"],
-                                  .006, "Vest", (.50, .465, .40), rough=.85)
+                                  .014, "Vest", (.50, .465, .40), rough=.85)
         added.append(vest)
         shorts = build_tight_piece(human, rig, ["Hips", "LeftUpLeg", "RightUpLeg"],
-                                    .006, "Shorts", (.013, .016, .030), rough=.36)
+                                    .014, "Shorts", (.013, .016, .030), rough=.36)
         added.append(shorts)
         boots = build_tight_piece(human, rig, ["LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"],
-                                   .005, "Boots", (.022, .022, .028), rough=.42)
+                                   .012, "Boots", (.022, .022, .028), rough=.42)
         added.append(boots)
 
     return added
