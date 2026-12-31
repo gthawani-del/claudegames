@@ -272,14 +272,20 @@ def dress(rig, parts_dir, human=None, face_covering=True):
         # rest-pose normal, but a bent/twisted pose changes the body's surface curvature underneath,
         # so a small rest-pose margin isn't always enough clearance once the body is posed -- the
         # skin showed through the back of the vest in a forward-leaning guard stance.
+        # A vertex near a waist/knee boundary can pass both neighbouring pieces' weight threshold
+        # at once (e.g. blended LowerBack+Hips), so their coverage overlaps there -- offsetting
+        # both by the same distance put them on the same surface in that band, and Cycles picked
+        # between the two almost at random per pixel, a flickery black/cream dither at the seam.
+        # Stagger the offsets so each later, lower piece sits a touch further out than the one
+        # above it and simply overlaps it, instead of occupying the same surface.
         vest = build_tight_piece(human, rig, ["LowerBack", "Spine", "Spine1", "LeftShoulder", "RightShoulder"],
                                   .014, "Vest", (.50, .465, .40), rough=.85)
         added.append(vest)
         shorts = build_tight_piece(human, rig, ["Hips", "LeftUpLeg", "RightUpLeg"],
-                                    .014, "Shorts", (.013, .016, .030), rough=.36)
+                                    .018, "Shorts", (.013, .016, .030), rough=.36)
         added.append(shorts)
         boots = build_tight_piece(human, rig, ["LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"],
-                                   .012, "Boots", (.022, .022, .028), rough=.42)
+                                   .022, "Boots", (.022, .022, .028), rough=.42)
         added.append(boots)
 
     return added
