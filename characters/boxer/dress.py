@@ -77,16 +77,19 @@ def hide_hands(human):
         m.threshold = 0.25
 
 
-def _largest_component(faces):
-    """Faces as vertex-index tuples. Keep only the largest connected group (shared vertex = adjacent)
-    -- drops stray disconnected fragments (a lone face or two left over from the weight cut)."""
+def _drop_tiny_fragments(faces, min_fraction=.05, min_count=4):
+    """Faces as vertex-index tuples. Keep every connected group (shared vertex = adjacent) big enough
+    to be a real part of the garment -- a left and a right boot are two separate components of
+    about the same size, both real, so this keeps every component near the largest size, not only
+    the single largest. Drops only a stray fragment (a lone face or two left over from the weight
+    cut), which is much smaller than any real piece."""
     from collections import defaultdict
     vert_faces = defaultdict(list)
     for fi, f in enumerate(faces):
         for v in f:
             vert_faces[v].append(fi)
     seen = [False] * len(faces)
-    best = []
+    comps = []
     for start in range(len(faces)):
         if seen[start]:
             continue
@@ -100,9 +103,11 @@ def _largest_component(faces):
                     if not seen[nb]:
                         seen[nb] = True
                         stack.append(nb)
-        if len(comp) > len(best):
-            best = comp
-    return [faces[i] for i in best]
+        comps.append(comp)
+    biggest = max((len(c) for c in comps), default=0)
+    keep_size = max(min_count, biggest * min_fraction)
+    kept = [fi for c in comps if len(c) >= keep_size for fi in c]
+    return [faces[i] for i in kept]
 
 
 def _smooth_boundary(V, F, iterations=4, factor=.5):
@@ -157,7 +162,7 @@ def build_tight_piece(human, rig, bone_names, offset, name, color, rough=.8, thr
         passing = sum(1 for i in idx if i in keep)
         if passing >= (len(idx) + 1) // 2:
             faces.append(idx)
-    faces = _largest_component(faces)
+    faces = _drop_tiny_fragments(faces)
     used = sorted({i for f in faces for i in f})
     remap = {old: new for new, old in enumerate(used)}
     V = []
