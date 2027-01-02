@@ -1,30 +1,32 @@
-"""Part C step 4: grey comeback -- fall, get up, back on guard (joined to the jab take).
-out/comeback.mp4 and out/comeback_sheet.png. Same grey body, same camera/light style as render_jab.py,
-but auto-framed from the whole motion's bounding box since this covers floor to standing height.
+"""The dressed boxer's comeback: fall, get up, back on guard (joined to the jab take).
+out/frames_comeback/ -> out/comeback.mp4 and out/comeback_sheet.png (make_comeback_outputs.py).
+Auto-framed from the whole motion's bounding box, since this covers floor to standing height.
 
-Run with: blender -b --python characters/boxer/render_comeback.py -- out [--draft] [--samples 32]
+Run with: python render_comeback.py -- out [--draft] [--samples 32] [--no-render]
 """
 import argparse
 import json
 import os
 import sys
 
-import bmesh
-import bpy
+import bpy  # before bmesh, so this also runs with the bpy module from PyPI
+import bmesh  # noqa: F401
 import numpy as np
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.abspath(os.path.join(HERE, "../engine"))
 sys.path.insert(0, ENGINE)
-import body as bodymod
+sys.path.insert(0, HERE)
 import movement as mv
 import blender_apply as ba
+import build
 
 ap = argparse.ArgumentParser()
 ap.add_argument("out")
 ap.add_argument("--samples", type=int, default=32)
 ap.add_argument("--draft", action="store_true")
+ap.add_argument("--no-render", action="store_true", help="save the .blend only (for check_clearance.py)")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 OUT = os.path.abspath(a.out)
 FR = os.path.join(OUT, "frames_comeback")
@@ -35,9 +37,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
 S.render.fps = FPS
 
-character = json.load(open(os.path.join(HERE, "character.json")))
-human, rig = bodymod.build_grey(character)
-bpy.context.view_layer.update()
+human, rig, gear, character = build.build(fight=True)   # dressed, in his fight gear, rest pose
 mbody = ba.body_from(rig)
 
 MOTION = os.path.abspath(os.path.join(HERE, "../motion"))
@@ -78,13 +78,6 @@ def mat(name, col, rough=.6):
     return m
 
 
-human.data.materials.clear()
-human.data.materials.append(mat("body", (.38, .38, .40)))
-for poly in human.data.polygons:
-    poly.material_index = 0
-    poly.use_smooth = True
-
-
 def link(name, mesh, m):
     o = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(o)
@@ -98,23 +91,6 @@ def on_bone(o, bone, world):
     o.matrix_world = world
     bpy.context.view_layer.update()
 
-
-def ball(name, r, m):
-    me = bpy.data.meshes.new(name)
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=r)
-    bm.to_mesh(me)
-    bm.free()
-    for p in me.polygons:
-        p.use_smooth = True
-    return link(name, me, m)
-
-
-red = mat("glove", (.45, .03, .025), .35)
-for s in ("Left", "Right"):
-    pb = rig.pose.bones[s + "Hand"]
-    d = (pb.tail - pb.head).normalized()
-    on_bone(ball(s + "Glove", .075, red), s + "Hand", Matrix.Translation(rig.matrix_world.translation + pb.head + d * .075))
 
 # ---------- auto-frame the camera from the whole motion's bounding box (fall + get-up covers far more
 # space than the jab's standing range)
@@ -183,6 +159,9 @@ cam.location = aim + (side_v * 1.0 + Z * .15).normalized() * dist
 cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "comeback.blend"))
+
+if a.no_render:
+    raise SystemExit(0)
 
 r = S.render
 r.engine = "CYCLES"

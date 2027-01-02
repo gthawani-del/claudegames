@@ -14,7 +14,7 @@
     "eyes": "high-poly.mhclo",
     "mustache": true
   },
-  "body": { "gender": 1.0, "age": 0.5, "muscle": 0.85, "weight": 0.45, "proportions": 0.7, "height": 0.6,
+  "body": { "gender": 1.0, "age": 0.5, "muscle": 1.0, "weight": 0.4, "proportions": 0.7, "height": 0.6,
             "african": 0.2, "asian": 0.55, "caucasian": 0.25 },
   "rig": "cmu_mb",
   "costume": ["headgear", "gamcha", "ribbed_vest", "satin_shorts", "gloves", "boots"],
