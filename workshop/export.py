@@ -3,6 +3,7 @@
   export.py <item> [<item> ...] --to three|raw|kit --out <dir> [--ratio .4] [--paint r,g,b]
 
 three  one .glb per item for an unmodified three.js / GLTFLoader page: standard materials, textures inside.
+       Animated items (meridian-transform) are a skinned mesh with one clip; play it with THREE.AnimationMixer.
 raw    models.js for a page without libraries: self.MODELS[item] = { v, i, S, pal, d } with d in base64.
        v vertices of 12 bytes: position int16 x3 (times S / 32767), normal int8 x3, colour number uint8, light uint8, 0.
        Then i indices, uint16. pal[colour number] = [red, green, blue, roughness, metalness, glow], colours linear.
@@ -92,6 +93,20 @@ def pack(p, sel):
     I = p['I'][sel]
     used, inv = np.unique(I, return_inverse=True)
     return used, inv.reshape(-1, 3)
+
+
+def repaint(data, paint):
+    """An animated glTF with its player colour set: the material called paintB carries it."""
+    import struct
+    n = struct.unpack('<I', data[12:16])[0]
+    j = json.loads(data[20:20 + n])
+    for m in j['materials']:
+        if m['name'] == 'paintB':
+            m['pbrMetallicRoughness']['baseColorFactor'] = [float(x) for x in paint] + [1]
+    js = json.dumps(j, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    rest = data[20 + n:]
+    return struct.pack('<III', 0x46546C67, 2, 20 + len(js) + len(rest)) + struct.pack('<II', len(js), 0x4E4F534A) + js + rest
 
 
 # ---- three
@@ -230,6 +245,16 @@ if __name__ == '__main__':
         f = f'{HERE}/models/{id_}.glb'
         if not os.path.exists(f):
             sys.exit(f'No item called {id_}. See catalogue.js')
+        j, _ = glb.chunks(f)
+        if 'skins' in j:                                              # animated items go out as they are
+            if a.to == 'raw' or a.ratio < 1:
+                sys.exit(f'{id_} is animated: only --to three or kit, at full size. For fewer triangles take {id_}-lite if it exists')
+            data = open(f, 'rb').read()
+            if a.to == 'three':
+                data = repaint(data, paint)
+            open(f'{a.out}/{id_}.glb', 'wb').write(data)
+            print(f"{id_}: {j['scenes'][0]['extras']['tris']} triangles, {len(data) // 1024} KB, animation {[x['name'] for x in j['animations']]}")
+            continue
         parts = glb.read(f)
         n0 = sum(len(p['I']) for p in parts)
         if a.ratio < 1:

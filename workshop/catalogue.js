@@ -131,6 +131,28 @@ self.CATALOGUE = {
    ]
   },
   {
+   "id": "meridian-gt",
+   "name": "Meridian GT supercar",
+   "group": "Vehicles",
+   "game": "Mumbai Transformation film",
+   "licence": "This project",
+   "note": "Hero car of the 2027 film. Body colour is free to choose. All four wheels are separate parts, pivoting on their hubs. For phones, --ratio .4 (27,000 triangles)",
+   "tris": 67678,
+   "size": [
+    2.34,
+    1.18,
+    4.69
+   ],
+   "kb": 1602,
+   "parts": [
+    "main",
+    "wheelFL",
+    "wheelFR",
+    "wheelRL",
+    "wheelRR"
+   ]
+  },
+  {
    "id": "windsurfer",
    "name": "Windsurfer with sail",
    "group": "Vehicles",
@@ -272,6 +294,98 @@ self.CATALOGUE = {
    "kb": 1288,
    "parts": [
     "main"
+   ]
+  },
+  {
+   "id": "meridian-robot",
+   "name": "Meridian GT robot, standing",
+   "group": "Characters",
+   "game": "Mumbai Transformation film",
+   "licence": "This project",
+   "note": "The Meridian GT unfolded, 5.2 m tall. Work in progress: from the film's Gate E pass 3 save of 2 Jan 2027, before that gate passed. No skeleton",
+   "tris": 83862,
+   "size": [
+    3.35,
+    5.18,
+    1.74
+   ],
+   "kb": 3463,
+   "parts": [
+    "main"
+   ]
+  },
+  {
+   "id": "meridian-robot-lite",
+   "name": "Meridian GT robot, standing, light",
+   "group": "Characters",
+   "game": "Mumbai Transformation film",
+   "licence": "This project",
+   "note": "The same robot with fewer triangles, for phones and for --to raw",
+   "tris": 35696,
+   "size": [
+    3.35,
+    5.19,
+    1.74
+   ],
+   "kb": 1728,
+   "parts": [
+    "main"
+   ]
+  },
+  {
+   "id": "meridian-transform",
+   "name": "Meridian GT turns into the robot",
+   "group": "Characters",
+   "game": "Mumbai Transformation film",
+   "licence": "This project",
+   "note": "Animated: 14 s, car to robot, every part a bone. Only --to three or kit. Work in progress, as meridian-robot",
+   "tris": 83862,
+   "size": [
+    2.34,
+    1.19,
+    4.69
+   ],
+   "size_end": [
+    3.36,
+    5.18,
+    1.74
+   ],
+   "seconds": 13.97,
+   "bones": 265,
+   "kb": 6605,
+   "parts": [
+    "meridian"
+   ],
+   "animation": [
+    "transform"
+   ]
+  },
+  {
+   "id": "meridian-transform-lite",
+   "name": "Meridian GT turns into the robot, light",
+   "group": "Characters",
+   "game": "Mumbai Transformation film",
+   "licence": "This project",
+   "note": "The same animation with fewer triangles, for phones. Only --to three or kit",
+   "tris": 35696,
+   "size": [
+    2.33,
+    1.19,
+    4.69
+   ],
+   "size_end": [
+    3.35,
+    5.19,
+    1.74
+   ],
+   "seconds": 13.97,
+   "bones": 265,
+   "kb": 4024,
+   "parts": [
+    "meridian"
+   ],
+   "animation": [
+    "transform"
    ]
   },
   {

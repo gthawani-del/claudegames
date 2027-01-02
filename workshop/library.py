@@ -15,7 +15,7 @@ import glb
 ITEMS, IMPORT = sys.argv[1:3]
 DC = HERE + '/../games/delivery-challenge/assets/'
 OWN, MH = 'This project', 'CC0 (MakeHuman body and clothes)'
-D, RA, SM, SU = 'Delivery Challenge', 'Raftaar', 'Santa Mech', 'Surf'
+D, RA, SM, SU, MF = 'Delivery Challenge', 'Raftaar', 'Santa Mech', 'Surf', 'Mumbai Transformation film'
 PEOPLE, VEH, CITY, PROPS, BEAST = 'Characters', 'Vehicles', 'Buildings and roads', 'Street props', 'Animals'
 # id: name, group, game, licence, note, and for nodes of a shipped GLB: file, nodes
 META = {
@@ -26,6 +26,7 @@ META = {
     'bus': ('Red city bus', VEH, D, OWN, ''),
     'race-car': ('Race car', VEH, RA, OWN, 'Body colour is free to choose. Only good from behind: the nose is rough'),
     'toy-car': ('Parked car', VEH, SM, OWN, ''),
+    'meridian-gt': ('Meridian GT supercar', VEH, MF, OWN, 'Hero car of the 2027 film. Body colour is free to choose. All four wheels are separate parts, pivoting on their hubs. For phones, --ratio .4 (27,000 triangles)'),
     'windsurfer': ('Windsurfer with sail', VEH, RA, OWN, ''),
     'surfboard': ('Surfboard', VEH, SU, OWN, ''),
     'rider': ('Delivery rider', PEOPLE, D, MH, 'Seated, with helmet and bag. No skeleton'),
@@ -34,6 +35,10 @@ META = {
     'surfer': ('Surfer', PEOPLE, SU, OWN, 'Crouched. Moves only inside Surf'),
     'mira': ('Mira', PEOPLE, SM, OWN, 'Moves only inside Santa Mech'),
     'santa-mech': ('Santa Mech', PEOPLE, SM, OWN, 'Moves only inside Santa Mech'),
+    'meridian-robot': ('Meridian GT robot, standing', PEOPLE, MF, OWN, 'The Meridian GT unfolded, 5.2 m tall. Work in progress: from the film\'s Gate E pass 3 save of 2 Jan 2027, before that gate passed. No skeleton'),
+    'meridian-robot-lite': ('Meridian GT robot, standing, light', PEOPLE, MF, OWN, 'The same robot with fewer triangles, for phones and for --to raw'),
+    'meridian-transform': ('Meridian GT turns into the robot', PEOPLE, MF, OWN, 'Animated: 14 s, car to robot, every part a bone. Only --to three or kit. Work in progress, as meridian-robot'),
+    'meridian-transform-lite': ('Meridian GT turns into the robot, light', PEOPLE, MF, OWN, 'The same animation with fewer triangles, for phones. Only --to three or kit'),
     'robot-grunt': ('Robot, standard', PEOPLE, SM, OWN, 'Moves only inside Santa Mech'),
     'robot-fast': ('Robot, fast', PEOPLE, SM, OWN, 'Moves only inside Santa Mech'),
     'robot-boss': ('Robot, boss', PEOPLE, SM, OWN, 'Moves only inside Santa Mech'),
@@ -151,12 +156,29 @@ def outward(parts):
     return turned
 
 
+ANIM = {'meridian-transform', 'meridian-transform-lite'}               # animated: a plain glTF with a skin, copied as it is
+
+
+def anim(id_, path):
+    if os.path.exists(f'{ITEMS}/{id_}.glb'):
+        open(path, 'wb').write(open(f'{ITEMS}/{id_}.glb', 'rb').read())
+    else:
+        print(f'{id_:16s} kept')
+    j, _ = glb.chunks(path)
+    x = j['scenes'][0]['extras']
+    return dict(tris=x['tris'], size=x['size'], size_end=x['size_end'], seconds=x['seconds'], bones=x['bones'], kb=round(os.path.getsize(path) / 1024),
+                parts=[m['name'] for m in j['meshes']], animation=[a['name'] for a in j['animations']])
+
+
 cat = []
 for f in glob.glob(HERE + '/models/*.glb'):
     if os.path.basename(f)[:-4] not in META:
         print('not in the list any more:', f)
 for id_, (name, group, game, lic, note, *src) in META.items():
     path = f'{HERE}/models/{id_}.glb'
+    if id_ in ANIM:
+        cat.append(dict(id=id_, name=name, group=group, game=game, licence=lic, note=note, **anim(id_, path)))
+        continue
     if src:
         parts = [p for p in glb.read(DC + src[0] + '.glb') if p['node'] in src[1]]
         base = parts[0]['pivot'] - ([0, 1.35, 0] if id_ == 'gate' else [0, 0, 0])
@@ -164,14 +186,20 @@ for id_, (name, group, game, lic, note, *src) in META.items():
             p['P'], p['pivot'], p['node'] = p['P'] - base, np.zeros(3), 'main'
     elif os.path.exists(f'{IMPORT}/{id_}.json'):
         parts = loose(f'{IMPORT}/{id_}.json', game == SU or id_ == 'christmas-tree')
-    else:
+    elif os.path.exists(f'{ITEMS}/{id_}.glb'):
         open(path, 'wb').write(glb.quantise(f'{ITEMS}/{id_}.glb'))
         parts = glb.read(path)
-    turned = outward(parts) if game == D else 0
-    glb.write(path, parts)
+    else:                                                                 # its builder did not run this time: keep the model as it is
+        print(f'{id_:16s} kept')
+        parts = None
+    if parts is None:
+        parts = glb.read(path)
+    else:
+        turned = outward(parts) if game == D else 0
+        glb.write(path, parts)
+        print(f'{id_:16s} turned {turned}')
     V = np.concatenate([p['P'] for p in parts])
     w, h, d = np.ptp(V, 0)
-    print(f'{id_:16s} turned {turned}')
     cat.append(dict(id=id_, name=name, group=group, game=game, licence=lic, note=note, tris=int(sum(len(p['I']) for p in parts)),
                     size=[round(float(x), 2) for x in (w, h, d)], kb=round(os.path.getsize(path) / 1024), parts=sorted({p['node'] for p in parts})))
 tex = [dict(id=k, name=n, tile=t, licence=l, files=[os.path.basename(f) for f in sorted(glob.glob(f'{HERE}/textures/{k}*.webp'))],

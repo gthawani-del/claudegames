@@ -4,7 +4,7 @@ import os
 import sys
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -70,9 +70,62 @@ def material(mat):
     return m
 
 
+def poses(id_):
+    """An animated item: its parts at the start, the middle and the end of the clip, side by side."""
+    j, _ = glb.chunks(f'{ROOT}/models/{id_}.glb')
+    end = j['scenes'][0]['extras']['seconds']
+    bpy.ops.import_scene.gltf(filepath=f'{ROOT}/models/{id_}.glb')
+    got = [o for o in S.objects if o.type == 'MESH' and o.data.color_attributes]             # not the bone shapes
+    fps = S.render.fps / S.render.fps_base
+    out, x0 = [], 0
+    for k, t in enumerate((0, end * .55, end)):
+        S.frame_set(int(round(t * fps)) + 1)
+        dg = bpy.context.evaluated_depsgraph_get()
+        parts = []
+        for o in got:
+            ev = o.evaluated_get(dg)
+            me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
+            me.transform(o.matrix_world)
+            parts.append(me)
+        V = np.concatenate([np.array([v.co for v in me.vertices]) for me in parts])
+        dx = x0 - V[:, 0].min() + (0 if k == 0 else .6)
+        for me in parts:
+            me.transform(Matrix.Translation((dx, -V[:, 1].mean(), 0)))
+            out.append(me)
+        x0 = V[:, 0].max() + dx
+    for o in list(S.objects):
+        if o.type in ('MESH', 'ARMATURE', 'EMPTY'):
+            bpy.data.objects.remove(o)
+    res = []
+    for me in out:
+        for i, slot in enumerate(me.materials):
+            name = slot.name.split('.')[0]
+            me.materials[i] = material(name)
+        a = me.color_attributes[0]
+        a.name = 'Col'
+        paint = [i for i, m in enumerate(me.materials) if m.name.startswith('paintB')]
+        if paint:                                                        # the player's colour, as for the other items
+            c = np.zeros(len(a.data) * 4)
+            a.data.foreach_get('color', c)
+            c = c.reshape(-1, 4)
+            per = (lambda poly: poly.vertices) if a.domain == 'POINT' else (lambda poly: poly.loop_indices)
+            vs = sorted({v for poly in me.polygons if poly.material_index in paint for v in per(poly)})
+            c[vs, :3] *= (.75, .05, .02)
+            a.data.foreach_set('color', c.ravel())
+        me.uv_layers[0].name = 'UVMap'
+        o = bpy.data.objects.new(id_, me)
+        S.collection.objects.link(o)
+        res.append((o, np.array([v.co for v in me.vertices])))
+    return res
+
+
 for id_ in sys.argv[1:]:
     objs, pts = [], []
-    for p in glb.read(f'{ROOT}/models/{id_}.glb'):
+    animated = 'skins' in glb.chunks(f'{ROOT}/models/{id_}.glb')[0]
+    for o, V in (poses(id_) if animated else ()):
+        objs.append(o)
+        pts.append(V)
+    for p in ([] if animated else glb.read(f'{ROOT}/models/{id_}.glb')):
         V = np.stack([p['P'][:, 0], -p['P'][:, 2], p['P'][:, 1]], 1)
         N = np.stack([p['N'][:, 0], -p['N'][:, 2], p['N'][:, 1]], 1)
         me = bpy.data.meshes.new(id_)
@@ -98,7 +151,7 @@ for id_ in sys.argv[1:]:
     g.is_shadow_catcher = True
     objs.append(g)
     front = id_ in ('shops-plaster', 'shops-brick', 'office-block', 'chawl-house')
-    d = Vector((-.95, .42, .16) if front else (-.75, -.62, .22) if id_ in ('arch', 'fruit-cart', 'chai-stall') else (-.62, -.74, .30) if id_ == 'race-car' else (-.62, .74, .30))
+    d = Vector((-.45, -.86, .16) if animated else (-.95, .42, .16) if front else (-.75, -.62, .22) if id_ in ('arch', 'fruit-cart', 'chai-stall') else (-.62, -.74, .30) if id_ in ('race-car', 'meridian-robot', 'meridian-robot-lite') else (-.62, .74, .30))
     d.normalize()
     if front:                                                             # what faces the road, without the flanks behind it
         k = V[:, 0] < 1.5
